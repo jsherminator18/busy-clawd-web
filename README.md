@@ -17,7 +17,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 <sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes. Each response gets one of five computers at random, from a laptop to the giant keyboard he hops on.</sub>
 
-> **In development.** He works on the real site, but Claude.ai can change at any time. Step labels are only recognised in English.
+> Claude.ai can change at any time, and he may miss things until the script catches up. Step labels are only recognised in English.
 >
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
