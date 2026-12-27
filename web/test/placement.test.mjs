@@ -43,24 +43,30 @@ test('finds one visible composer and rejects ambiguous or absent matches', (cont
   assert.equal(findComposer(), null)
 })
 
-test('places a fixed 96 × 48 canvas on top of the visible composer', () => {
+test('places a fixed canvas on top of the visible composer, with room for minis on his left', () => {
   const ownerDocument = { documentElement: { clientWidth: 640, clientHeight: 480 } }
   const canvas = { style: {}, hidden: true }
 
-  assert.equal(positionCanvas(canvas, element(ownerDocument)), true)
+  assert.equal(positionCanvas(canvas, element(ownerDocument)), 5)
   assert.equal(canvas.hidden, false)
   assert.deepEqual(canvas.style, {
     position: 'fixed',
     pointerEvents: 'none',
     zIndex: '1000',
-    width: '96px',
+    width: '286px',
     height: '48px',
-    left: '544px',
+    left: '354px',
     top: '252px',
   })
 
-  assert.equal(positionCanvas(canvas, element(ownerDocument, { top: 200 })), true)
+  assert.equal(positionCanvas(canvas, element(ownerDocument, { top: 200 })), 5)
   assert.equal(canvas.style.top, '152px')
+  // In a narrower box there are fewer, down to just him.
+  for (const [width, room] of [[96, 0], [133, 0], [134, 1], [248, 4]]) {
+    assert.equal(positionCanvas(canvas, element(ownerDocument, { width })), room)
+    assert.equal(canvas.style.width, `${96 + room * 38}px`)
+    assert.equal(canvas.style.left, `${100 + width - 96 - room * 38}px`)
+  }
 })
 
 test('hides the canvas when the anchor is detached, offscreen, or too close to an edge', () => {
@@ -73,7 +79,7 @@ test('hides the canvas when the anchor is detached, offscreen, or too close to a
   ]
   for (const anchor of anchors) {
     const canvas = { style: {}, hidden: false }
-    assert.equal(positionCanvas(canvas, anchor), false)
+    assert.equal(positionCanvas(canvas, anchor), null)
     assert.equal(canvas.hidden, true)
   }
 })

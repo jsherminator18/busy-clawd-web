@@ -1,4 +1,4 @@
-import { WIDTH as width, HEIGHT as height } from '../../hooks/pixels.ts'
+import { HELPER_WIDTH, MOST_HELPERS, WIDTH, HEIGHT as height } from '../../hooks/pixels.ts'
 
 export function visibleRect(element: HTMLElement): DOMRect | null {
   if (!element.isConnected || element.checkVisibility?.({
@@ -14,17 +14,21 @@ export function visibleRect(element: HTMLElement): DOMRect | null {
     rect.left < clientWidth && rect.top < clientHeight ? rect : null
 }
 
-export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): boolean {
+/** Answers how many minis there is room for on his left, or null if there isn't even room for him. */
+export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): number | null {
   const rect = visibleRect(anchor)
   if (!rect) {
     canvas.hidden = true
-    return false
+    return null
   }
   const { clientWidth } = anchor.ownerDocument.documentElement
-  const left = Math.floor(Math.min(rect.right, clientWidth)) - width
+  const right = Math.floor(Math.min(rect.right, clientWidth))
+  const spare = right - WIDTH - Math.max(0, rect.left)
+  const room = Math.max(0, Math.min(MOST_HELPERS, Math.floor(spare / HELPER_WIDTH)))
+  const width = WIDTH + room * HELPER_WIDTH
   // His feet are at the bottom of the canvas, so he stands right on the composer.
   const top = Math.floor(rect.top) - height
-  const fits = top >= 0 && left >= Math.max(0, rect.left)
+  const fits = top >= 0 && spare >= 0
 
   canvas.hidden = !fits
   if (fits) {
@@ -34,9 +38,9 @@ export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): 
       zIndex: '1000',
       width: `${width}px`,
       height: `${height}px`,
-      left: `${left}px`,
+      left: `${right - width}px`,
       top: `${top}px`,
     })
   }
-  return fits
+  return fits ? room : null
 }

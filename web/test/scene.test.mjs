@@ -147,3 +147,43 @@ test('passes the time only while someone is watching', t => {
   const [watched, unwatched] = [pictures(true), pictures(false)]
   assert.ok(watched > unwatched, `${watched} and ${unwatched} pictures`)
 })
+
+test('a mini stands beside him for each agent there is room for', () => {
+  const minis = (agents, room, reduced, activity = 'team') => {
+    const scene = createScene()
+    let parts
+    for (let i = 0; i < 200; i++) parts = scene.frame(activity, i, reduced, { agents, hasShell: false }, room)
+    // Everything of his own is to the right of them.
+    const faces = new Set(parts.filter(([x, , , , color]) => color === '#d97757' && x < room * 38).map(([x]) => Math.floor(x / 38)))
+    return faces.size
+  }
+  for (const reduced of [false, true]) {
+    assert.deepEqual([[0, 5], [1, 5], [3, 5], [9, 5], [3, 2], [3, 0]].map(([agents, room]) => minis(agents, room, reduced)),
+      [1, 1, 3, 5, 2, 0])
+    // They also stand there while he does his own work.
+    assert.equal(minis(2, 5, reduced, 'code'), 2)
+    assert.equal(minis(0, 5, reduced, 'code'), 0)
+  }
+})
+
+test('minis come and go without a new start for him', () => {
+  const scene = createScene()
+  const crew = agents => ({ agents, hasShell: false })
+  const left = parts => parts.filter(([x]) => x < 5 * 38).length
+  let frame = 0
+  const run = (agents, frames) => { let parts; while (frames--) parts = scene.frame('team', frame++, false, crew(agents), 5); return left(parts) }
+  const one = run(1, 200)
+  const three = run(3, 200)
+  assert.ok(three > one)
+  assert.ok(run(1, 200) < three)
+})
+
+test('a small terminal stands beside him while a command runs in the background', () => {
+  const scene = createScene()
+  let frame = 0
+  const run = (hasShell, frames) => { let parts; while (frames--) parts = scene.frame('idle', frame++, false, { agents: 0, hasShell }, 0); return parts }
+  const right = parts => parts.filter(([x]) => x >= 48).length
+  assert.equal(right(run(false, 60)), 0)
+  assert.ok(right(run(true, 90)) > 0)
+  assert.equal(right(run(false, 400)), 0)
+})

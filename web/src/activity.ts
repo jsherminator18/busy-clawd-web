@@ -5,16 +5,24 @@ export type Ending = 'done' | 'stopped'
 /** He is `spent` while there is no usage left. Like the endings and `idle`, that lasts until the next response starts. */
 export type Activity = 'idle' | 'spent' | 'working' | Ending | Step
 
+/** What goes on beside Claude's own work: how many agents are at it, and whether a command runs in the background. */
+export type Crew = { agents: number; hasShell: boolean }
+export const nobody: Crew = { agents: 0, hasShell: false }
+
 export type Signals = {
   generating: boolean
   step?: Step
   /** How the last response ended, once that is known. */
   ending?: Ending
   spent?: boolean
+  /** Agents still at work keep him at his desk after the response. */
+  agents?: number
   reset?: boolean
 }
 
 const settlingMs = 180
+// How long the crew stays when the page doesn't mention it. Other words can take its place for a while.
+const crewStaysMs = 5000
 
 export const isResting = (activity: Activity | undefined): boolean =>
   activity === undefined || activity === 'idle' || activity === 'spent' || activity === 'done' || activity === 'stopped'
@@ -43,8 +51,25 @@ export function createTracker() {
         activity = signals.ending
       }
 
-      const shown = signals.spent && isResting(activity) ? 'spent' : activity
+      const shown = !isResting(activity) ? activity : signals.agents ? 'team' : signals.spent ? 'spent' : activity
       return { activity: shown, delay: deadline === null ? null : deadline - nowMs }
+    },
+  }
+}
+
+export function createCrew() {
+  let crew = nobody
+  let seenAt = 0
+
+  return {
+    update(seen: Crew | undefined, nowMs: number): { crew: Crew; delay: number | null } {
+      const left = seenAt + crewStaysMs - nowMs
+      if (seen) {
+        crew = seen
+        seenAt = nowMs
+      } else if (left <= 0) crew = nobody
+      const isThere = crew.agents > 0 || crew.hasShell
+      return { crew, delay: !isThere ? null : seen ? crewStaysMs : left }
     },
   }
 }

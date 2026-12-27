@@ -1,10 +1,11 @@
-import { WIDTH as width, HEIGHT as height, type Part } from '../../hooks/pixels.ts'
-import type { Activity } from './activity'
+import { HELPER_WIDTH, WIDTH, HEIGHT as height, type Part } from '../../hooks/pixels.ts'
+import { nobody } from './activity.ts'
+import type { Activity, Crew } from './activity'
 
 export function createRenderer(
   canvas: HTMLCanvasElement,
   frameDuration: number,
-  scene: (activity: Activity, frame: number, reduced: boolean) => readonly Part[],
+  scene: (activity: Activity, frame: number, reduced: boolean, crew: Crew, room: number) => readonly Part[],
 ) {
   const context = canvas.getContext('2d')
   const view = canvas.ownerDocument.defaultView
@@ -12,6 +13,8 @@ export function createRenderer(
 
   let activity: Activity = 'idle'
   let reduced = false
+  let crew = nobody
+  let room = 0
   let elapsed = 0
   let lastTimestamp = 0
   let pending: number | null = null
@@ -20,6 +23,7 @@ export function createRenderer(
 
   const draw = () => {
     const dpr = view.devicePixelRatio || 1
+    const width = WIDTH + room * HELPER_WIDTH
     const backingWidth = Math.max(1, Math.round(width * dpr))
     const backingHeight = Math.max(1, Math.round(height * dpr))
     const resized = canvas.width !== backingWidth || canvas.height !== backingHeight
@@ -28,7 +32,7 @@ export function createRenderer(
     const sameFrame = previous !== null && frame === drawnFrame
     if (!resized && sameFrame) return
 
-    const parts = sameFrame ? previous : scene(activity, frame, reduced)
+    const parts = sameFrame ? previous : scene(activity, frame, reduced, crew, room)
     const sameParts = !resized && previous !== null && parts.length === previous.length &&
       parts.every((part, i) => part.every((value, j) => value === previous[i][j]))
     drawnFrame = frame
@@ -60,7 +64,12 @@ export function createRenderer(
     pending = null
   }
 
-  const show = (nextActivity: Activity, nextReduced: boolean) => {
+  const show = (nextActivity: Activity, nextReduced: boolean, nextCrew = nobody, nextRoom = 0) => {
+    if (crew.agents !== nextCrew.agents || crew.hasShell !== nextCrew.hasShell || room !== nextRoom) {
+      crew = nextCrew
+      room = nextRoom
+      drawnFrame = -1
+    }
     if (activity !== nextActivity || reduced !== nextReduced) {
       pause()
       activity = nextActivity

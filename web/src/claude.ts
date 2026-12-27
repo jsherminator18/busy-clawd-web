@@ -1,4 +1,4 @@
-import type { Ending, Signals, Step } from './activity'
+import type { Crew, Ending, Signals, Step } from './activity'
 import { visibleRect } from './placement.ts'
 
 // Everything that depends on the markup of Claude.ai lives here.
@@ -28,12 +28,13 @@ const steps: readonly (readonly [RegExp, Step])[] = [
   // The page can already say "Edited" while the step is still running.
   [/^(edit(ing|ed)?|writ(e|ing)|wrote|creat(e|ing|ed))\b/i, 'code'],
   [/^((read|search|find|list|view|load|check)(ing)?)\b/i, 'read'],
+  [/^(report|message) from\b/i, 'read'],
   [/^(sending|messaging|replying|commenting)\b/i, 'message'],
   [/^running\b/i, 'command'],
 ]
 
 // Housekeeping that shows nothing worth acting out. Any other step he doesn't know gets the terminal, as on the desktop.
-const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting|stopping)$/i
+const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting|stopping)$|\bstill running$/i
 // Only a running command has this button, whatever Claude calls the command. It comes a moment after the step starts.
 const commandButton = 'button[aria-label^="Run in background" i]'
 
@@ -128,6 +129,31 @@ export const inStatusText = (node: Node): boolean => !!node.parentElement?.close
 
 const readSlots = (): string[] =>
   Array.from(document.querySelectorAll(workingSlot), slot => slot.textContent?.trim() ?? '')
+
+const countOf = (text: string, pattern: RegExp): number => {
+  const found = pattern.exec(text)
+  return found ? Number.parseInt(found[1] ?? '', 10) || 1 : 0
+}
+
+/**
+ * Who else is at work, if the working line says so. It can be as short as "3 tasks running". How many of those are agents
+ * is then taken from the steps that are still running.
+ */
+export function readCrew(): Crew | undefined {
+  const text = readSlots().filter(slot => /\b((sub-?)?agents?|commands?|tasks?) (working|running)\b/i.test(slot)).at(-1)
+  if (text === undefined) return undefined
+  const tasks = countOf(text, /\b(\d+) tasks? running\b/i)
+  if (!tasks) {
+    return {
+      agents: countOf(text, /\b(\d+) (?:sub-?)?agents? (?:working|running)\b/i),
+      hasShell: /\bcommands? running\b/i.test(text),
+    }
+  }
+  const started = Array.from(document.querySelectorAll(`${stepRow}[data-state="busy"] [data-morph-key^="${busyLabel}"]`),
+    label => countOf(label.getAttribute('data-morph-key') ?? '', /\b(?:ran|running) (an? |\d+ )?(?:sub-?)?agents?\b/i))
+  const agents = Math.min(tasks, started.reduce((sum, count) => sum + count, 0))
+  return { agents, hasShell: tasks > agents }
+}
 
 /**
  * For the diagnostic build: the state of every step, with its label unless it is done. A finished label sums up the

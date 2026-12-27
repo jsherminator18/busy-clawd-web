@@ -2,9 +2,9 @@ import type { Doing, OwnWork } from '../../types'
 import { greet, press, step, typing } from '../../hooks/clicks'
 import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, move, stillOf, tick, timeOf } from '../../hooks/motion'
 import type { Live } from '../../hooks/motion'
-import { COMPUTERS, frame, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
+import { COMPUTERS, frame, JUMP, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
 import type { Part } from '../../hooks/scenes'
-import { isResting } from './activity'
+import { isResting, nobody } from './activity'
 import type { Activity } from './activity'
 
 /** The work he does himself. It stays on his screen while he thinks about what is next. */
@@ -36,6 +36,11 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   let isTyping = false
   let previousFrame = 0
   let tickPhase = 0
+  let crew = nobody
+  let room = 0
+  let helpers: number[] = []
+  let born = 0
+  let hadShell = false
 
   const act = (still: boolean): Doing['act'] => {
     switch (activity) {
@@ -53,18 +58,25 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     }
   }
   const doing = (still = false): Doing => {
-    // One agent stands in for however many there are. It is only seen on his screen.
-    const helpers = activity === 'team' ? [1] : []
-    return { act: act(still), task, computer, helpers, born: helpers.length }
+    // The page only says how many there are. Whoever started first is taken to be done first.
+    const count = Math.max(crew.agents, activity === 'team' ? 1 : 0)
+    helpers = helpers.slice(Math.max(0, helpers.length - count))
+    while (helpers.length < count) helpers.push(born++)
+    hadShell ||= crew.hasShell
+    return { act: act(still), task, computer, helpers, born,
+      ...(hadShell && { shell: crew.hasShell ? 'running' as const : 'completed' as const }) }
   }
   const draw = (live: Live): readonly Part[] => {
     greet(live, false)
-    return frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: typing(live), room: 0 },
+    return frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: typing(live), room },
       dropOf(live), idleOf(live), live.lids.shut > 0, betweenOf(live))
   }
 
   return {
-    frame(nextActivity: Activity, frameIndex: number, nextReduced: boolean): readonly Part[] {
+    frame(nextActivity: Activity, frameIndex: number, nextReduced: boolean, nextCrew = nobody, nextRoom = 0): readonly Part[] {
+      room = nextRoom
+      const isSameCrew = crew.agents === nextCrew.agents && crew.hasShell === nextCrew.hasShell
+      crew = nextCrew
       if (!live || activity !== nextActivity || reduced !== nextReduced) {
         // One computer for the whole response, and never the one he had last. But if he is still waiting at his desk
         // after being stopped, he stays there.
@@ -85,11 +97,15 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         }
         reduced = nextReduced
         previousFrame = 0
+      } else if (!isSameCrew) {
+        if (reduced) live = begin(doing(true))
+        else hear(live, doing())
       }
 
       if (reduced) {
         const shown = live.shown && { act: live.shown.act, t: 18 }
-        return frame(live.scene, 18, live.computer, shown, { helpers: live.helpers, room: 0 }, 0, undefined, false, stillOf(live))
+        const helpers = live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: JUMP }) }))
+        return frame(live.scene, 18, live.computer, shown, { helpers, room }, 0, undefined, false, stillOf(live))
       }
 
       // Keep a long stall from running an unbounded batch of animation steps.
@@ -102,7 +118,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         }
         tickPhase = (tickPhase + 1) % FRAMES_PER_TICK
         if (tickPhase === 0) tick(live, isWatched())
-        move(live, 0, false)
+        move(live, room, false)
         step(live, false)
       }
       previousFrame = frameIndex
@@ -114,7 +130,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       const target = live
       if (!target || reduced) return
       const at = { x: x / PER_COLUMN, y: y / PER_ROW }
-      press(target, 0, { type: 'down', button: 'left', ...at, fine: at }, () => draw(target))
+      press(target, room, { type: 'down', button: 'left', ...at, fine: at }, () => draw(target))
     },
   }
 }

@@ -1,8 +1,7 @@
 import { nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
-import { HEIGHT, WIDTH } from '../../hooks/pixels'
-import { createTracker, isResting } from './activity'
-import { findComposer, inStatusText, isSession, isStopControl, observedAttributes, readSignals } from './claude'
+import { createCrew, createTracker, isResting } from './activity'
+import { findComposer, inStatusText, isSession, isStopControl, observedAttributes, readCrew, readSignals } from './claude'
 import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
@@ -36,6 +35,7 @@ function mount() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let anchor: HTMLElement | null = null
   let tracker = createTracker()
+  let crewTracker = createCrew()
   let timer = 0
   let frame = 0
   const resize = new ResizeObserver(schedule)
@@ -77,23 +77,27 @@ function mount() {
       renderer?.pause()
       renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()
+      crewTracker = createCrew()
     }
     if (!canvas.isConnected) document.body.append(canvas)
-    if (!anchor || !positionCanvas(canvas, anchor) || !renderer) {
+    const room = anchor && positionCanvas(canvas, anchor)
+    if (!anchor || room === null || !renderer) {
       canvas.hidden = true
       pause()
       report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
-    const signals = readSignals(anchor)
+    const { crew, delay: crewDelay } = crewTracker.update(readCrew(), now)
+    const signals = { ...readSignals(anchor), agents: crew.agents }
     // For when the page doesn't say how it ended.
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
     const { activity, delay } = tracker.update(signals, now)
     isBusy = !isResting(activity)
-    report(activity)
-    renderer.show(activity, motion.matches)
+    report(activity + (crew.agents ? ` + ${crew.agents} agents` : '') + (crew.hasShell ? ' + background command' : ''))
+    renderer.show(activity, motion.matches, crew, room)
     clearTimeout(timer)
-    if (delay !== null) timer = window.setTimeout(schedule, delay)
+    const next = Math.min(delay ?? Infinity, crewDelay ?? Infinity)
+    if (next < Infinity) timer = window.setTimeout(schedule, next)
   }
 
   function resetTurn() {
@@ -119,8 +123,8 @@ function mount() {
   // He only watches for clicks. They still go to whatever is behind him.
   document.addEventListener('pointerdown', event => {
     if (event.button !== 0 || canvas.hidden) return
-    const { left, top, width, height } = canvas.getBoundingClientRect()
-    scene.press((event.clientX - left) * WIDTH / width, (event.clientY - top) * HEIGHT / height)
+    const { left, top } = canvas.getBoundingClientRect()
+    scene.press(event.clientX - left, event.clientY - top)
   }, { capture: true, passive: true, signal })
   motion.addEventListener('change', schedule, { signal })
   window.addEventListener('resize', schedule, { signal })

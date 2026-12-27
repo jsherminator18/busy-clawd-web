@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createTracker } from '../src/activity.ts'
+import { createCrew, createTracker } from '../src/activity.ts'
 
 function replay(steps) {
   const tracker = createTracker()
@@ -52,6 +52,26 @@ test('is out of usage only while nothing is going on', () => {
     [200, { generating: false, spent: true }, 'spent'],
     [300, ready, 'done'],
   ])
+})
+
+test('stays with agents that go on after the response, and is done when they are', () => {
+  const watching = { generating: false, ending: 'done', agents: 2, spent: true }
+  replay([
+    [0, { generating: true, agents: 2, step: 'code' }, 'code'],
+    [10, watching, 'code', 180],
+    [190, watching, 'team'],
+    [9000, { generating: false, ending: 'done', agents: 0 }, 'done'],
+  ])
+})
+
+test('the crew stays for a moment while the page talks about something else', () => {
+  const crew = createCrew()
+  const [two, none] = [{ agents: 2, hasShell: true }, { agents: 0, hasShell: false }]
+  assert.deepEqual(crew.update(undefined, 0), { crew: none, delay: null })
+  assert.deepEqual(crew.update(two, 100), { crew: two, delay: 5000 })
+  assert.deepEqual(crew.update(undefined, 2100), { crew: two, delay: 3000 })
+  assert.deepEqual(crew.update({ agents: 0, hasShell: true }, 2200).crew, { agents: 0, hasShell: true })
+  assert.deepEqual(crew.update(undefined, 7200), { crew: none, delay: null })
 })
 
 test('ambiguous controls reset a turn quietly', () => {

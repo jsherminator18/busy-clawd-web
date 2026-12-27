@@ -57,7 +57,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     main.querySelector('div').focus()
   }, composer)
   await marker.waitFor({ state: 'visible' })
-  assert.equal(await marker.evaluate(c => c.width), 192)
+  assert.equal(await marker.evaluate(c => c.width), 572)
   assert.equal(await marker.evaluate(c => getComputedStyle(c).pointerEvents), 'none')
   assert.ok(await page.locator('.ProseMirror').evaluate(e => e === document.activeElement))
   await check('idle')
@@ -234,6 +234,13 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await check('spent')
   await page.locator('#usage').evaluate(b => b.remove())
   await announce('Claude is responding')
+  // Agents and commands can go on after a response, and the line says how many.
+  await rewrite(1, '2 subagents working, 1 background command running')
+  await check('team + 2 agents + background command')
+  await rewrite(1, '1 background command running')
+  await check('stopped + background command')
+  await rewrite(1, 'Thinking')
+  await status.filter({ hasNotText: 'background' }).waitFor({ timeout: 8000 })
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
   await check('read')
@@ -254,14 +261,15 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 12 · Page parts: 1/5' }).click()
+  await page.getByRole('button', { name: 'Phrases: 14 · Page parts: 1/3' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, parts] = listed.split('\n\n')
   assert.deepEqual(phraseList.split('\n'), ['? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
     'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
+    'working line | # background command running', 'working line | # subagents working, # background command running',
     'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
-  assert.equal(missing, 'Page parts not seen yet: agents, connection, background, failure')
+  assert.equal(missing, 'Page parts not seen yet: connection, failure')
   assert.match(parts, /^== compacting ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Compacting ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)
@@ -323,13 +331,13 @@ test('default build animates, respects reduced motion and cleans up', async t =>
   assert.equal(await page.locator('[data-busy-clawd-status]').count(), 0)
   await label(page.locator('main button'), 'Stop response')
   const pixels = () => canvasLocator.evaluate(c => c.toDataURL())
-  await page.waitForFunction(() => document.querySelector('canvas').width === 192)
+  await page.waitForFunction(() => document.querySelector('canvas').width === 572)
   const initial = await pixels()
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, initial)
   // A click on him also reaches the page behind him.
-  const { x, y } = await canvasLocator.boundingBox()
+  const { x, y, width } = await canvasLocator.boundingBox()
   await page.evaluate(() => document.addEventListener('click', e => { document.body.dataset.clicked = e.target.tagName }))
-  await page.mouse.click(x + 30, y + 40)
+  await page.mouse.click(x + width - 96 + 30, y + 40)
   assert.notEqual(await page.evaluate(() => document.body.dataset.clicked ?? 'CANVAS'), 'CANVAS')
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
   // Wait for the media change to be delivered before comparing static frames.

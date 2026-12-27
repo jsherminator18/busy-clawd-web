@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readSignals } from '../src/claude.ts'
+import { readCrew, readSignals } from '../src/claude.ts'
 
 // The browser test covers the selectors against real markup.
 function composer(...controls) {
@@ -61,7 +61,8 @@ test('names the newest running step by its general label', t => {
     ['Running an agent', 'team'], ['Running 2 agents', 'team'],
     ['Loading tools', 'read'], ['Sending a message', 'message'],
     ['Thinking', 'thinking'], ['Compacting the conversation', 'compact'], ['Edited', 'code'],
-    ['Stopping', undefined], ['Stopping the server', 'command'], ['Waiting for the build', 'command'],
+    ['Ran 2 subagents, ran 2 commands, 1 still running', undefined], ['Report from subagent', 'read'],
+    ['Running subagent', 'team'], ['Stopping', undefined], ['Stopping the server', 'command'], ['Waiting for the build', 'command'],
     // Claude's own words for a command.
     ['Render the arrivals', 'command'], ['Pushing', 'command'], ['Sync, then check the plan', 'command'],
     ['Read the failing log', 'read'], ['Write the tests', 'code'], ['Rewriting', 'command'],
@@ -101,4 +102,24 @@ test('takes the ending and the usage from what the page says', t => {
   for (const [amount, spent] of [['55%', false], ['100%', true]]) {
     assert.equal(read({ usage: `Usage: ${amount} of 5-hour limit, Resets at 3 PM` }).spent, spent)
   }
+})
+
+test('counts who else is at work', t => {
+  t.after(() => { slots = []; showing() })
+  const read = (text, ...labels) => {
+    slots = ['1.5K tokens', text, 'Thinking']
+    showing(...labels.map(label => ({ getAttribute: () => 'busy|' + label })))
+    return readCrew()
+  }
+  for (const [text, agents, hasShell, ...labels] of [
+    ['2 subagents working, 2 background commands running', 2, true],
+    ['1 subagent working, 1 background command running', 1, true],
+    ['12 subagents working', 12, false],
+    ['1 background command running', 0, true],
+    ['3 tasks running', 2, true, 'Ran 2 subagents, ran 2 commands, 1 still running'],
+    ['2 tasks running', 2, false, 'Running subagent', 'Ran a subagent, ran a command, 1 still running'],
+    ['1 task running', 0, true, 'Running a command'],
+    ['1 task running', 1, false, 'Ran 4 subagents, 1 still running'],
+  ]) assert.deepEqual(read(text, ...labels), { agents, hasShell }, text)
+  for (const text of ['1 task finished', 'Pondering']) assert.equal(read(text), undefined)
 })
