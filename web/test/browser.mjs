@@ -41,7 +41,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     const canvas = document.querySelector('canvas[data-busy-clawd]')
     const target = document.querySelector(sel)
     return canvas && !canvas.hidden && target &&
-      canvas.getBoundingClientRect().bottom === Math.floor(target.getBoundingClientRect().top) - 8
+      canvas.getBoundingClientRect().bottom === Math.floor(target.getBoundingClientRect().top)
   }, selector)
   const marker = page.locator('canvas[data-busy-clawd]')
   assert.equal(await marker.count(), 1)

@@ -43,7 +43,7 @@ test('finds one visible composer and rejects ambiguous or absent matches', (cont
   assert.equal(findComposer(), null)
 })
 
-test('places a fixed 96 × 48 canvas above the visible composer', () => {
+test('places a fixed 96 × 48 canvas on top of the visible composer', () => {
   const ownerDocument = { documentElement: { clientWidth: 640, clientHeight: 480 } }
   const canvas = { style: {}, hidden: true }
 
@@ -56,11 +56,11 @@ test('places a fixed 96 × 48 canvas above the visible composer', () => {
     width: '96px',
     height: '48px',
     left: '544px',
-    top: '244px',
+    top: '252px',
   })
 
   assert.equal(positionCanvas(canvas, element(ownerDocument, { top: 200 })), true)
-  assert.equal(canvas.style.top, '144px')
+  assert.equal(canvas.style.top, '152px')
 })
 
 test('hides the canvas when the anchor is detached, offscreen, or too close to an edge', () => {
@@ -68,7 +68,7 @@ test('hides the canvas when the anchor is detached, offscreen, or too close to a
   const anchors = [
     { ...element(ownerDocument), isConnected: false },
     element(ownerDocument, { top: 480 }),
-    element(ownerDocument, { top: 55 }),
+    element(ownerDocument, { top: 47 }),
     element(ownerDocument, { left: 550 }),
   ]
   for (const anchor of anchors) {

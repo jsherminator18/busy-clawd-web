@@ -1,7 +1,5 @@
 import { WIDTH as width, HEIGHT as height } from '../../hooks/pixels.ts'
 
-const gap = 8
-
 export function visibleRect(element: HTMLElement): DOMRect | null {
   if (!element.isConnected || element.checkVisibility?.({
     opacityProperty: true,
@@ -24,7 +22,8 @@ export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): 
   }
   const { clientWidth } = anchor.ownerDocument.documentElement
   const left = Math.floor(Math.min(rect.right, clientWidth)) - width
-  const top = Math.floor(rect.top) - height - gap
+  // His feet are at the bottom of the canvas, so he stands right on the composer.
+  const top = Math.floor(rect.top) - height
   const fits = top >= 0 && left >= Math.max(0, rect.left)
 
   canvas.hidden = !fits

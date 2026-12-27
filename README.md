@@ -1,6 +1,6 @@
 # Busy Clawd Web
 
-A small Clawd who stands above the message box on [Claude.ai](https://claude.ai) and gets to work when Claude does. He is a userscript, built from the [busy-clawd](https://github.com/samyin999/busy-clawd) desktop plugin.
+A small Clawd who stands on the message box on [Claude.ai](https://claude.ai) and gets to work when Claude does. He is a userscript, built from the [busy-clawd](https://github.com/samyin999/busy-clawd) desktop plugin.
 
 <table>
 <tr>
@@ -20,7 +20,7 @@ A small Clawd who stands above the message box on [Claude.ai](https://claude.ai)
 
 1. Add a userscript manager to your browser: [Tampermonkey](https://www.tampermonkey.net) or [Violentmonkey](https://violentmonkey.github.io). In Chrome, Tampermonkey may also need **Allow User Scripts** turned on in its extension details.
 2. Open [`busy-clawd-web.user.js`](../../releases/latest/download/busy-clawd-web.user.js) from the latest release and confirm the install. The link works once the first release is out.
-3. Reload Claude.ai. Clawd stands above the right end of the message box.
+3. Reload Claude.ai. Clawd stands on the right end of the message box.
 
 If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
 
