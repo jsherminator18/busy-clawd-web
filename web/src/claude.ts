@@ -1,4 +1,4 @@
-import type { Crew, Ending, Signals, Step } from './activity'
+import type { Ending, Sighting, Signals, Step } from './activity'
 import { visibleRect } from './placement.ts'
 
 // Everything that depends on the markup of Claude.ai lives here.
@@ -135,24 +135,19 @@ const countOf = (text: string, pattern: RegExp): number => {
   return found ? Number.parseInt(found[1] ?? '', 10) || 1 : 0
 }
 
-/**
- * Who else is at work, if the working line says so. It can be as short as "3 tasks running". How many of those are agents
- * is then taken from the steps that are still running.
- */
-export function readCrew(): Crew | undefined {
+/** Who else is at work, if the working line says so. While Claude works, it can be as short as "3 tasks running". */
+export function readCrew(): Sighting | undefined {
   const text = readSlots().filter(slot => /\b((sub-?)?agents?|commands?|tasks?) (working|running)\b/i.test(slot)).at(-1)
   if (text === undefined) return undefined
-  const tasks = countOf(text, /\b(\d+) tasks? running\b/i)
-  if (!tasks) {
-    return {
-      agents: countOf(text, /\b(\d+) (?:sub-?)?agents? (?:working|running)\b/i),
-      hasShell: /\bcommands? running\b/i.test(text),
-    }
-  }
   const started = Array.from(document.querySelectorAll(`${stepRow}[data-state="busy"] [data-morph-key^="${busyLabel}"]`),
     label => countOf(label.getAttribute('data-morph-key') ?? '', /\b(?:ran|running) (an? |\d+ )?(?:sub-?)?agents?\b/i))
-  const agents = Math.min(tasks, started.reduce((sum, count) => sum + count, 0))
-  return { agents, hasShell: tasks > agents }
+    .reduce((sum, count) => sum + count, 0)
+  const tasks = countOf(text, /\b(\d+) tasks? running\b/i)
+  return tasks ? { tasks, started } : {
+    started,
+    agents: countOf(text, /\b(\d+) (?:sub-?)?agents? (?:working|running)\b/i),
+    commands: countOf(text, /\b(\d+) (?:background )?commands? running\b/i),
+  }
 }
 
 /**

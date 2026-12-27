@@ -239,6 +239,14 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await check('team + 2 agents + background command')
   await rewrite(1, '1 background command running')
   await check('stopped + background command')
+  // The steps can still mention an agent that has left.
+  await step.evaluate(s => { s.dataset.state = 'busy' })
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Ran 2 subagents, 1 still running' })
+  await rewrite(1, '1 task running')
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+  await check('stopped + background command')
+  await step.evaluate(s => { s.dataset.state = 'done' })
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Reading' })
   await rewrite(1, 'Thinking')
   await status.filter({ hasNotText: 'background' }).waitFor({ timeout: 8000 })
   await label(button, 'Stop')
@@ -261,14 +269,15 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 14 · Page parts: 1/3' }).click()
+  await page.getByRole('button', { name: 'Phrases: 16 · Page parts: 1/3' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, parts] = listed.split('\n\n')
-  assert.deepEqual(phraseList.split('\n'), ['? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
+  assert.deepEqual(phraseList.split('\n'), ['? | busy | Ran 2 subagents, 1 still running',
+    '? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
     'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
     'working line | # background command running', 'working line | # subagents working, # background command running',
-    'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
+    'working line | # task running', 'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
   assert.equal(missing, 'Page parts not seen yet: connection, failure')
   assert.match(parts, /^== compacting ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Compacting ….…, #% done</div>'), parts)

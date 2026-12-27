@@ -111,15 +111,13 @@ test('counts who else is at work', t => {
     showing(...labels.map(label => ({ getAttribute: () => 'busy|' + label })))
     return readCrew()
   }
-  for (const [text, agents, hasShell, ...labels] of [
-    ['2 subagents working, 2 background commands running', 2, true],
-    ['1 subagent working, 1 background command running', 1, true],
-    ['12 subagents working', 12, false],
-    ['1 background command running', 0, true],
-    ['3 tasks running', 2, true, 'Ran 2 subagents, ran 2 commands, 1 still running'],
-    ['2 tasks running', 2, false, 'Running subagent', 'Ran a subagent, ran a command, 1 still running'],
-    ['1 task running', 0, true, 'Running a command'],
-    ['1 task running', 1, false, 'Ran 4 subagents, 1 still running'],
-  ]) assert.deepEqual(read(text, ...labels), { agents, hasShell }, text)
+  for (const [text, expected, ...labels] of [
+    ['2 subagents working, 2 background commands running', { agents: 2, commands: 2, started: 0 }],
+    ['1 subagent working, 1 background command running', { agents: 1, commands: 1, started: 2 }, 'Ran 2 subagents, 1 still running'],
+    ['12 subagents working', { agents: 12, commands: 0, started: 0 }],
+    ['1 background command running', { agents: 0, commands: 1, started: 0 }, 'Running a command'],
+    ['3 tasks running', { tasks: 3, started: 2 }, 'Ran 2 subagents, ran 2 commands, 1 still running'],
+    ['1 task running', { tasks: 1, started: 2 }, 'Running subagent', 'Ran a subagent, ran a command, 1 still running'],
+  ]) assert.deepEqual(read(text, ...labels), expected, text)
   for (const text of ['1 task finished', 'Pondering']) assert.equal(read(text), undefined)
 })

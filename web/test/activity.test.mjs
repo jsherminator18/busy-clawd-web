@@ -66,12 +66,40 @@ test('stays with agents that go on after the response, and is done when they are
 
 test('the crew stays for a moment while the page talks about something else', () => {
   const crew = createCrew()
-  const [two, none] = [{ agents: 2, hasShell: true }, { agents: 0, hasShell: false }]
+  const none = { agents: 0, hasShell: false }
+  const two = { agents: 2, hasShell: true }
   assert.deepEqual(crew.update(undefined, 0), { crew: none, delay: null })
-  assert.deepEqual(crew.update(two, 100), { crew: two, delay: 5000 })
+  assert.deepEqual(crew.update({ agents: 2, commands: 1, started: 2 }, 100), { crew: two, delay: 5000 })
   assert.deepEqual(crew.update(undefined, 2100), { crew: two, delay: 3000 })
-  assert.deepEqual(crew.update({ agents: 0, hasShell: true }, 2200).crew, { agents: 0, hasShell: true })
+  assert.deepEqual(crew.update({ agents: 0, commands: 1, started: 2 }, 2200).crew, { agents: 0, hasShell: true })
   assert.deepEqual(crew.update(undefined, 7200), { crew: none, delay: null })
+})
+
+test('tells agents from commands when the page only counts tasks, and brings nobody back', () => {
+  const follow = steps => {
+    const crew = createCrew()
+    steps.forEach(([seen, agents, hasShell], i) =>
+      assert.deepEqual(crew.update(seen, i * 1000).crew, { agents, hasShell }, `step ${i}`))
+  }
+  // Two agents and a command. As each agent finishes, Claude says so in a short response.
+  follow([
+    [{ tasks: 1, started: 1 }, 1, false],
+    [{ tasks: 3, started: 2 }, 2, true],
+    [{ agents: 2, commands: 1, started: 2 }, 2, true],
+    [{ agents: 1, commands: 1, started: 2 }, 1, true],
+    [{ tasks: 2, started: 2 }, 1, true],
+    [{ agents: 1, commands: 1, started: 2 }, 1, true],
+    [{ agents: 0, commands: 1, started: 2 }, 0, true],
+    [{ tasks: 1, started: 2 }, 0, true],
+    [{ agents: 0, commands: 1, started: 2 }, 0, true],
+  ])
+  // More of either can start in the meantime.
+  follow([
+    [{ agents: 1, commands: 1, started: 2 }, 1, true],
+    [{ tasks: 3, started: 2 }, 1, true],
+    [{ tasks: 3, started: 3 }, 2, true],
+    [{ tasks: 4, started: 4 }, 3, true],
+  ])
 })
 
 test('ambiguous controls reset a turn quietly', () => {

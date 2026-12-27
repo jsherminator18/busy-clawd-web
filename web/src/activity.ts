@@ -8,6 +8,11 @@ export type Activity = 'idle' | 'spent' | 'working' | Ending | Step
 /** What goes on beside Claude's own work: how many agents are at it, and whether a command runs in the background. */
 export type Crew = { agents: number; hasShell: boolean }
 export const nobody: Crew = { agents: 0, hasShell: false }
+/**
+ * What the page says about them: how many there are of each, or only how many tasks there are together. `started` is how
+ * many agents the steps that are still running have started, also those that are done by now.
+ */
+export type Sighting = { started: number } & ({ agents: number; commands: number } | { tasks: number })
 
 export type Signals = {
   generating: boolean
@@ -58,16 +63,34 @@ export function createTracker() {
 }
 
 export function createCrew() {
+  const unknown = { agents: 0, commands: 0, started: 0 }
+  // The last time the page told agents and commands apart.
+  let known = unknown
   let crew = nobody
   let seenAt = 0
 
+  /** Nobody comes back: whoever wasn't there the last time can only be an agent if one has started since. */
+  const among = (tasks: number, started: number): number => {
+    const more = tasks - known.agents - known.commands
+    return more > 0 ? known.agents + Math.min(more, Math.max(0, started - known.started)) : Math.min(known.agents, tasks)
+  }
+
   return {
-    update(seen: Crew | undefined, nowMs: number): { crew: Crew; delay: number | null } {
+    update(seen: Sighting | undefined, nowMs: number): { crew: Crew; delay: number | null } {
       const left = seenAt + crewStaysMs - nowMs
       if (seen) {
-        crew = seen
         seenAt = nowMs
-      } else if (left <= 0) crew = nobody
+        if ('tasks' in seen) {
+          const agents = among(seen.tasks, seen.started)
+          crew = { agents, hasShell: seen.tasks > agents }
+        } else {
+          known = seen
+          crew = { agents: seen.agents, hasShell: seen.commands > 0 }
+        }
+      } else if (left <= 0) {
+        known = unknown
+        crew = nobody
+      }
       const isThere = crew.agents > 0 || crew.hasShell
       return { crew, delay: !isThere ? null : seen ? crewStaysMs : left }
     },
