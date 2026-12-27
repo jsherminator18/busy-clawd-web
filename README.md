@@ -109,8 +109,8 @@ It leaves out messages, replies and the labels of finished steps, and drops what
 
 ### Making a release
 
-1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`.
-2. Check the built script (the release also names this repository, as the place to look for new versions) and the text for the release notes in `.github/workflows/release.yml` for personal data. The notes also list the commits since the last release that changed the script.
+1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`). Add a section for it to [CHANGELOG.md](CHANGELOG.md), or ask Claude to sum up the changes there. Read it, then commit and push to `main`.
+2. Check the built script (the release also names this repository, as the place to look for new versions), the new section in `CHANGELOG.md` and the text for the release notes in `.github/workflows/release.yml` for personal data.
 3. On GitHub, open **Actions**, choose **Release userscript** and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
 
 ### Optional live checks
