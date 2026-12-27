@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const script = await readFile('dist/busy-clawd-web.user.js', 'utf8')
 const composer = '<fieldset><div contenteditable="true" class="ProseMirror"><br></div><button>Control</button></fieldset>'
 
-test('isolated content script on a synthetic page under restrictive CSP', async t => {
+async function fixture(t, file) {
+  const script = await readFile('dist/' + file, 'utf8')
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' })
   t.after(() => browser.close())
   const page = await browser.newPage({ deviceScaleFactor: 2 })
@@ -27,6 +27,12 @@ test('isolated content script on a synthetic page under restrictive CSP', async 
     const result = await session.send('Runtime.evaluate', { expression: script, contextId: executionContextId })
     assert.equal(result.exceptionDetails, undefined)
   }
+  return { page, errors }
+}
+
+test('diagnostic build follows composer changes under restrictive CSP', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web-debug.user.js')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const status = page.locator('[data-busy-clawd-status]')
   const check = state => status.filter({ hasText: 'Busy Clawd · ' + state }).waitFor()
   const aligned = selector => page.waitForFunction(sel => {
@@ -136,5 +142,35 @@ test('isolated content script on a synthetic page under restrictive CSP', async 
   await page.locator('form').evaluate(f => f.remove())
   await check('no unique composer')
   await marker.waitFor({ state: 'hidden' })
+  assert.deepEqual(errors, [])
+})
+
+test('default build animates, respects reduced motion and cleans up', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web.user.js')
+  const canvasLocator = page.locator('canvas[data-busy-clawd]')
+  await page.evaluate(html => {
+    document.querySelector('main').style.marginTop = '180px'
+    document.querySelector('main').innerHTML = html
+  }, composer)
+  await canvasLocator.waitFor({ state: 'visible' })
+  assert.equal(await canvasLocator.count(), 1)
+  assert.equal(await page.locator('[data-busy-clawd-status]').count(), 0)
+  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  const pixels = () => canvasLocator.evaluate(c => c.toDataURL())
+  await page.waitForFunction(() => document.querySelector('canvas').width === 192)
+  const initial = await pixels()
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, initial)
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
+  // Wait for the media change to be delivered before comparing static frames.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const still = await pixels()
+  await page.setViewportSize({ width: 480, height: 720 })
+  await page.waitForFunction(() => document.querySelector('canvas').getBoundingClientRect().right <= innerWidth)
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 450)))
+  assert.equal(await pixels(), still)
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' })
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, still)
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+  await canvasLocator.waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
 })

@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { build } from 'esbuild'
+
+// Exercise the same TypeScript import graph as the userscript, without Claude Code.
+const result = await build({
+  entryPoints: ['web/src/scene.ts'], tsconfig: 'web/tsconfig.json',
+  platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
+})
+const { createScene } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+
+test('uses the original scenes and motion modules without the desktop client', () => {
+  const paths = Object.keys(result.metafile.inputs)
+  for (const name of ['hooks/scenes.ts', 'hooks/motion.ts', 'hooks/pixels.ts']) assert.ok(paths.includes(name))
+  assert.ok(paths.every(path => !/register|closet|\.tsx$|node_modules/.test(path)))
+})
+
+test('original scenes produce drawable rectangles across consecutive turns', () => {
+  const scene = createScene()
+  for (const activity of ['idle', 'working', 'replying', 'done', 'idle', 'working']) {
+    const frames = new Set()
+    for (let i = 0; i < 180; i++) {
+      const parts = scene(activity, i, false)
+      for (const [x, y, w, h, color] of parts) {
+        assert.ok([x, y, w, h].every(Number.isFinite))
+        assert.ok(w > 0 && h > 0)
+        assert.equal(typeof color, 'string')
+      }
+      if (parts.length) frames.add(JSON.stringify(parts))
+    }
+    if (activity !== 'idle') assert.ok(frames.size > 1, activity)
+    else assert.ok(frames.size > 0)
+  }
+})
+
+test('reduced motion has stable poses with distinct idle and busy frames', () => {
+  const scene = createScene()
+  const still = activity => JSON.stringify(scene(activity, 0, true))
+  const idle = still('idle')
+  const working = still('working')
+  assert.notEqual(idle, working)
+  assert.equal(still('working'), working)
+})

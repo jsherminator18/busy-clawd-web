@@ -1,6 +1,10 @@
 # Busy Clawd Web
 
-This development build displays a small status marker above a recognized Claude.ai composer. A dash means idle and three bars mean a visible stop control was detected. The marker is a placement test. Character animation and live userscript manager validation are pending.
+The development userscript draws the original Busy Clawd animations above the Claude.ai composer. Clawd blinks and passes the time while idle. When a recognized stop button appears, he thinks at his laptop, then types after about a second. This timing is visual feedback only. It does not indicate when response streaming begins.
+
+The script reads structural controls only. It reads no prompt or response text and makes no network requests. After 180 ms without a stop control, the tracker returns to idle. A disappearing control can also mean cancellation, so the live build keeps the celebration disabled until a reliable success signal is available. Reduced motion uses static poses.
+
+The web adapter uses the original motion and pixel drawing modules with a single laptop and no helpers. Desktop plugin APIs, wardrobe controls and session messaging are outside this build. The MIT notice travels with both bundles. The original character and logo belong to Anthropic.
 
 ## Build and test
 
@@ -11,11 +15,21 @@ npm ci
 npm test
 ```
 
-Run `npm run build` to type-check the web sources and bundle `dist/busy-clawd-web.user.js`. The web build uses `web/tsconfig.json` and runs independently of Claude Code.
+Run `npm run build` to type-check the web sources and bundle `dist/busy-clawd-web.user.js`. For the bottom-right status badge, install `dist/busy-clawd-web-debug.user.js` instead. Both builds share a userscript identity, so use one at a time. The web build uses `web/tsconfig.json` and runs independently of Claude Code.
 
 Run `npm run test:browser` with Chromium installed at `/usr/bin/chromium` or set `CHROMIUM_PATH` to the executable. This test serves a synthetic page under restrictive CSP and runs the bundle in an isolated world. It never contacts Claude.ai.
 
-For a manual smoke test, import the bundle into a userscript manager, reload Claude.ai and check for one marker above the composer. Use synthetic input to test generation and cancellation. Check that typing, scrolling and switching chats still work. The provisional selectors may miss some layouts or languages.
+For a manual smoke test, import the bundle into a userscript manager, reload Claude.ai and check for one Clawd above the composer. Use synthetic input to test generation and cancellation. Check that typing, scrolling and switching chats still work. The provisional selectors may miss some layouts or languages.
+
+### Live verification checklist
+
+Use Chromium with Tampermonkey and Firefox with Violentmonkey. Keep CSP enabled. For each pair record only the browser and manager versions, build version and pass or fail.
+
+- Check new and existing chats. Reload, navigate, resize, change zoom and switch themes. Confirm one Clawd and no blocked controls.
+- Use synthetic input. Check idle, generation, cancellation, retry and normal completion. Confirm that a short control replacement does not flicker.
+- Switch tabs while generating. Check for a smooth return, then enable reduced motion and verify a static pose.
+- If the script never starts, compare a temporary local copy with `@grant none` against the default header with the grant line omitted. Restore the default afterward. Never disable browser protections.
+- Verify the final candidate separately after using the debug build. Keep the previous working bundle available to reinstall.
 
 ## Original desktop plugin
 

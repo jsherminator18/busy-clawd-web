@@ -1,5 +1,4 @@
-const width = 96
-const height = 48
+import { WIDTH as width, HEIGHT as height } from '../../hooks/pixels.ts'
 const gap = 8
 
 function visibleRect(element: HTMLElement): DOMRect | null {

@@ -5,15 +5,21 @@ import { runInNewContext } from 'node:vm'
 
 const script = await readFile('dist/busy-clawd-web.user.js', 'utf8')
 
-test('metadata requests DOM access on Claude.ai without grants or remote dependencies', () => {
-  assert.ok(script.startsWith('// ==UserScript=='))
-  const directives = [...script.matchAll(/^\/\/\s+@(\S+)(.*)$/gm)].map(([, key, value]) => [key, value.trim()])
-  assert.deepEqual(directives.filter(([key]) => !['name','namespace','version','description'].includes(key)), [
-    ['match', 'https://claude.ai/*'], ['run-at', 'document-idle'], ['noframes', ''],
-    ['sandbox', 'DOM'], ['inject-into', 'content'],
-  ])
-  assert.doesNotMatch(script, /claude-code|unsafeWindow|\beval\(/)
-})
+for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
+  const bundle = await readFile('dist/' + file, 'utf8')
+  const license = await readFile('LICENSE', 'utf8')
+  test(file + ' metadata requests DOM access on Claude.ai without grants or remote dependencies', () => {
+    assert.ok(bundle.includes(license))
+    assert.ok(bundle.startsWith('// ==UserScript=='))
+    const directives = [...bundle.matchAll(/^\/\/\s+@(\S+)(.*)$/gm)].map(([, key, value]) => [key, value.trim()])
+    assert.deepEqual(directives.filter(([key]) => !['name','namespace','version','description'].includes(key)), [
+      ['match', 'https://claude.ai/*'], ['run-at', 'document-idle'], ['noframes', ''],
+      ['sandbox', 'DOM'], ['inject-into', 'content'],
+    ])
+    assert.doesNotMatch(bundle, /claude-code|unsafeWindow|\beval\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|sessionStorage|document\.cookie/)
+    assert.doesNotMatch(bundle, /sourceMappingURL|new Function\(/)
+  })
+}
 
 test('subframes and unrelated origins never access the DOM', () => {
   const top = {}

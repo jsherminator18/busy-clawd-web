@@ -1,13 +1,18 @@
-import { readActivity, type Activity } from './activity'
-import { drawMarker } from './marker'
+import { FRAME_MS } from '../../hooks/motion'
+import { createTracker } from './activity'
+import { readSignals } from './claude'
 import { findComposer, positionCanvas } from './placement'
+import { createRenderer } from './renderer'
+import { createScene } from './scene'
 
-const marker = 'canvas[data-busy-clawd]'
-if (location.origin === 'https://claude.ai' && window.top === window && !document.querySelector(marker)) {
+declare const DIAGNOSTICS: boolean
+
+if (location.origin === 'https://claude.ai' && window.top === window &&
+    !document.querySelector('canvas[data-busy-clawd]')) {
   mount()
 }
 
-function mount() {
+function makeBadge() {
   const badge = document.createElement('div')
   badge.dataset.busyClawdStatus = ''
   Object.assign(badge.style, {
@@ -16,22 +21,28 @@ function mount() {
     padding: '6px 10px', borderRadius: '8px', font: '13px/18px system-ui',
     pointerEvents: 'none',
   })
+  return badge
+}
+
+function mount() {
+  const badge = DIAGNOSTICS ? makeBadge() : null
   function report(state: string) {
+    if (!badge) return
     const label = 'Busy Clawd · ' + state
     if (badge.textContent !== label) badge.textContent = label
     if (!badge.isConnected) document.body.append(badge)
   }
   report('started')
   const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')
   canvas.dataset.busyClawd = ''
   canvas.setAttribute('aria-hidden', 'true')
   canvas.hidden = true
   document.body.append(canvas)
-
+  let renderer: ReturnType<typeof createRenderer> = null
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let anchor: HTMLElement | null = null
-  let activity: Activity = 'idle'
-  let scale = 0
+  let tracker = createTracker()
+  let timer = 0
   let frame = 0
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
@@ -42,31 +53,42 @@ function mount() {
     if (!frame && !document.hidden) frame = requestAnimationFrame(update)
   }
 
-  function update() {
+  function pause() {
+    clearTimeout(timer)
+    cancelAnimationFrame(frame)
     frame = 0
+    renderer?.pause()
+  }
+
+  function update(now: number) {
+    frame = 0
+    if (document.hidden) return pause()
     const current = findComposer()
     if (anchor !== current) {
       resize.disconnect()
       anchor = current
+      renderer?.pause()
+      renderer = anchor ? createRenderer(canvas, FRAME_MS, createScene()) : null
       if (anchor) resize.observe(anchor)
-      activity = 'idle'
-      scale = 0
-    }
-    if (!anchor) {
-      report('no unique composer')
-      canvas.hidden = true
-      return
+      tracker = createTracker()
     }
     if (!canvas.isConnected) document.body.append(canvas)
-    if (!positionCanvas(canvas, anchor)) return report('no room')
-    if (!context) return report('canvas unavailable')
-    const next = readActivity(anchor)
-    report(next)
-    if (next !== activity || scale !== devicePixelRatio) {
-      drawMarker(canvas, next)
-      activity = next
-      scale = devicePixelRatio
+    if (!anchor || !positionCanvas(canvas, anchor) || !renderer) {
+      if (!canvas.hidden) canvas.hidden = true
+      pause()
+      report(!anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
+      return
     }
+    const { activity, delay } = tracker.update(readSignals(anchor), now)
+    report(activity)
+    renderer.show(activity, motion.matches)
+    clearTimeout(timer)
+    if (delay !== null) timer = window.setTimeout(schedule, delay)
+  }
+
+  function resetTurn() {
+    tracker = createTracker()
+    schedule()
   }
 
   mutations.observe(document.documentElement, {
@@ -74,24 +96,24 @@ function mount() {
     attributeFilter: ['aria-label', 'aria-hidden', 'data-testid', 'contenteditable', 'class',
       'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert'],
   })
-  // CSS-only transitions can finish after the mutation that started them.
-  document.addEventListener('transitionend', schedule, true)
-  document.addEventListener('animationend', schedule, true)
-  window.addEventListener('resize', schedule)
-  window.addEventListener('scroll', schedule, true)
-  document.addEventListener('visibilitychange', schedule)
+  const listeners = new AbortController()
+  const { signal } = listeners
+  for (const event of ['transitionend', 'animationend', 'scroll']) {
+    document.addEventListener(event, schedule, { capture: true, signal })
+  }
+  motion.addEventListener('change', schedule, { signal })
+  window.addEventListener('resize', schedule, { signal })
+  window.addEventListener('popstate', resetTurn, { signal })
+  window.addEventListener('pageshow', resetTurn, { signal })
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : schedule(), { signal })
   window.addEventListener('pagehide', event => {
+    pause()
     if (event.persisted) return
+    listeners.abort()
     mutations.disconnect()
     resize.disconnect()
-    cancelAnimationFrame(frame)
-    document.removeEventListener('transitionend', schedule, true)
-    document.removeEventListener('animationend', schedule, true)
-    window.removeEventListener('resize', schedule)
-    window.removeEventListener('scroll', schedule, true)
-    document.removeEventListener('visibilitychange', schedule)
-    badge.remove()
+    badge?.remove()
     canvas.remove()
-  })
+  }, { signal })
   schedule()
 }
