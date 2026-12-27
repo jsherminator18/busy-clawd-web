@@ -1,0 +1,29 @@
+name: Userscript checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'hooks/**'
+      - 'types/**'
+      - 'package*.json'
+      - 'tsconfig*.json'
+      - '.npmrc'
+      - '.github/workflows/userscript.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Check the bundle in headless Chrome
+        run: CHROMIUM_PATH="$(command -v google-chrome)" node --test web/test/browser.mjs
