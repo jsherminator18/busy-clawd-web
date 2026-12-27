@@ -219,6 +219,29 @@ test('the small terminal shows whether the command failed', () => {
   assert.notEqual(end('failed'), end())
 })
 
+test('shows how a command went that ended while he was at his desk, also if the page says so later', () => {
+  const end = (shellEnd, late) => {
+    const scene = createScene({ isWatched: () => false })
+    const now = { agents: 0, hasShell: false }
+    let i = 0
+    const work = (crew, frames) => { while (frames--) scene.frame('command', i++, false, crew, 0) }
+    work({ agents: 0, hasShell: true }, 120)
+    work(now, late)
+    work({ ...now, shellEnd }, 10)
+    const colors = new Set()
+    for (let f = 0; f < 150; f++) {
+      for (const [x, y, , , color] of scene.frame('idle', f, false, { ...now, shellEnd }, 0)) if (x >= 74 && y >= 20) colors.add(color)
+    }
+    return [...colors].sort().join()
+  }
+  const [red, green] = ['#c8323c', '#5fd38a']
+  assert.ok(end('failed', 0).includes(red))
+  assert.equal(end('failed', 6), end('failed', 0))
+  assert.ok(!end('stopped', 0).includes(green))
+  assert.equal(end('stopped', 6), end('stopped', 0))
+  assert.ok(!end(undefined, 0).includes(red))
+})
+
 test('sits at his desk for as long as Claude waits for an answer, and goes on at the same one', () => {
   const furniture = '#7f958a'
   const desk = json => JSON.stringify(JSON.parse(json).filter(([, , , , color]) => color === furniture))

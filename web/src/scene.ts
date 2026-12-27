@@ -67,6 +67,14 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     return { act: act(still), task, computer, helpers, born,
       ...(hadShell && { shell: crew.hasShell ? 'running' as const : crew.shellEnd ?? 'completed' as const }) }
   }
+  /** Tells him what is new. The page can say how a command ended only after he took it to have simply finished. */
+  const tell = (live: Live) => {
+    const now = doing()
+    hear(live, now)
+    if (!live.ended || !now.shell) return
+    if (now.shell === 'stopped') delete live.ended
+    else live.ended.how = now.shell
+  }
   const draw = (live: Live): readonly Part[] => {
     greet(live, false)
     return frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: typing(live), room },
@@ -94,13 +102,13 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
           live = begin(doing(nextReduced), undefined, live || nextReduced ? undefined : arrives)
           tickPhase = 0
         } else {
-          hear(live, doing())
+          tell(live)
         }
         reduced = nextReduced
         previousFrame = 0
       } else if (isNews) {
         if (reduced) live = begin(doing(true))
-        else hear(live, doing())
+        else tell(live)
       }
 
       if (reduced) {
@@ -115,7 +123,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         if (activity === 'working' && index + 1 >= typingAfter && !isTyping) {
           isTyping = isAtDesk = true
           task = 'reply'
-          hear(live, doing())
+          tell(live)
         }
         // He would get up after a while, but an answer can take longer.
         if (activity === 'waiting' && live.scene === 'pause') live.since = Math.min(live.since, PAUSE_FOR - 2)
