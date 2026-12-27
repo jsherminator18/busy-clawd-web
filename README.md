@@ -1,21 +1,59 @@
 # Busy Clawd Web
 
-A small Clawd who stands on the message box in [Claude Code on the web](https://claude.ai/code) and gets to work when Claude does. He is a userscript, built from the [busy-clawd](https://github.com/samyin999/busy-clawd) desktop plugin.
+A small Clawd who stands on the message box in [Claude Code on the web](https://claude.ai/code) and gets to work when Claude does. He is a userscript, built from the excellent [busy-clawd](https://github.com/samyin999/busy-clawd) desktop plugin.
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Between responses</b><br>26 small idles, and a nap after five quiet minutes</td>
-<td align="center" width="33%"><img src="docs/thinking.gif" alt="Clawd stands under a thought bubble"><br><b>Claude starts</b><br>He thinks on his feet, and later at his desk</td>
-<td align="center" width="33%"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>No step to show</b><br>He types after about a second</td>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading and the web each have their own screen</td>
+<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, if there is room beside him</td>
+<td align="center" width="33%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>Minds what is still running</b><br>A small terminal shows how a background command went</td>
 </tr>
 <tr>
-<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Running a command</b><br>He works in a terminal</td>
-<td align="center" width="33%"><img src="docs/edit.gif" alt="A red line of code is swapped for a green one"><br><b>Editing a file</b><br>Red line out, green line in</td>
-<td align="center" width="33%"><img src="docs/web.gif" alt="A web page loads and scrolls"><br><b>On the web</b><br>He browses pages</td>
+<td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>26 small things to do while he waits, and then a nap</td>
+<td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
 </tr>
 </table>
 
-<sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes. Each response gets one of five computers at random, from a laptop to the giant keyboard he hops on.</sub>
+<details>
+<summary><b>See all his screens</b></summary>
+<br>
+
+<table>
+<tr>
+<td align="center" width="33%"><img src="docs/thinking.gif" alt="Clawd stands under a thought bubble"><br><b>Claude starts</b><br>He thinks on his feet</td>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Running a command</b><br>A terminal, also for any step he doesn’t know</td>
+<td align="center" width="33%"><img src="docs/edit.gif" alt="A red line of code is swapped for a green one"><br><b>Editing a file</b><br>Red line out, green line in</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/read.gif" alt="A highlighted line moves down a page"><br><b>Reading or searching</b><br>A highlighted line</td>
+<td align="center"><img src="docs/web.gif" alt="A web page loads and scrolls"><br><b>Browsing the web</b><br>Pages loading</td>
+<td align="center"><img src="docs/thinking-again.gif" alt="Clawd sits at his desk under a thought bubble"><br><b>Thinking partway through</b><br>His last work waits on the screen</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>Writing a message</b><br>A page filling up, also when there is no step to show</td>
+<td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks and smiles"><br><b>Finished</b><br>Two small hops</td>
+<td align="center"><img src="docs/nightcap.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa</td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary><b>See his idles, and how he turns up</b></summary>
+<br>
+
+![24 of the idles, each with its name](docs/idles.gif)
+
+![Clawd puts on a fedora, one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
+
+![Clawd trips over nothing, falls flat on his face, gets up, looks round to see who saw, and whistles his way home](docs/trip.gif)
+
+![All nine arrivals, each with its name](docs/arrivals.gif)
+
+</details>
+
+<sub>The pictures come from the desktop plugin and are enlarged. The userscript draws the same scenes.</sub>
 
 > Claude.ai can change at any time, and he may miss things until the script catches up. Step labels are only recognised in English.
 >
@@ -43,28 +81,26 @@ In some browsers, just opening the link brings up the install page too.
 
 **What he does**
 
-- **He matches the step Claude is on:** a command, an edit, reading or searching, the web, a message, or an agent. A step he doesn't know gets the terminal.
-- **He thinks between steps,** with his last work still on the screen. When the page doesn't say what Claude is doing, he types after about a second. That is only for show.
-- **He hops when a response is done.** If you stop it, or the page says that it failed, he waits at his desk for half a minute instead.
-- **He sits still at his desk** while Claude waits for you to answer a question.
-- **He squashes text on his laptop** while the conversation is compacted, and **puts on his nightcap** when your usage reaches 100%.
-- **A mini Clawd stands beside him for each agent,** up to five if the message box is wide enough. If agents are still at work after the response, he stays at his desk to watch them.
-- **A small terminal** stands beside him while a command runs in the background and he isn't at his desk. It shows whether the command failed.
+- **Each response gets one of five computers,** from a laptop to the giant keyboard he hops on.
+- **When the page doesn't say what Claude is doing,** he types after about a second. That is only for show.
+- **If you stop a response,** or the page says that it failed, he waits at his desk for half a minute instead of hopping.
+- **While Claude waits for your answer** to a question, he sits still at his desk.
+- **If subagents are still at work after the response,** he stays at his desk to watch them. How many minis fit depends on how wide the message box is.
+- **The small terminal** is there while he isn't at his desk. It ends with a green tick, or a red cross if the command failed.
+- **After five quiet minutes** he falls asleep. Click him to wake him up.
 - **He turns up in one of nine ways** when you open a session or reload.
-- **Click him** and he smiles, and waves if his hands are free.
 
 **Where he is**
 
 - **Only in Claude Code sessions.** He stays hidden in regular Claude.ai chats, and on the page for starting a new session, which already has a Claude of its own. The script still loads there, because moving between pages doesn't reload them.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
 - **He never gets in the way:** clicks on him still reach whatever is behind him.
-- **Reduced motion** keeps him still, also when he is clicked.
 
-**Only in the [desktop plugin](docs/desktop-plugin.md):** the wardrobe, messages between agents and sessions, and the scenes for an agent that fails and a lost connection.
+**Only in the [desktop plugin](docs/desktop-plugin.md):** the wardrobe and its schedule, messages between agents and sessions, the scenes for an agent that fails and a lost connection, the silly things he does in a long think, and falling asleep on his keyboard when usage runs out.
 
 ## Privacy
 
-He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing and asks for no special userscript permissions. Your userscript manager does ask GitHub for new versions, and the [debug script](#the-debug-script) keeps a list in its tab.
+He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing, and asks for no special userscript permissions.
 
 To pick a scene, he looks at:
 
@@ -122,10 +158,6 @@ The automated tests use synthetic pages, so these help when Claude.ai changes or
 - Have Claude ask a question, and scroll up while agents are at work. Check that he waits at his desk, and that the minis stay.
 - Switch tabs while generating. Check for a smooth return, then enable reduced motion and verify a static pose.
 - If the script never starts, compare a temporary local copy with `@grant none` against the default header with the grant line omitted. Restore the default afterward. Never disable browser protections.
-
-## Desktop plugin
-
-The original plugin's code is still in this repository. Its [install steps, demos and documentation](docs/desktop-plugin.md) have their own page.
 
 ## Licence
 
