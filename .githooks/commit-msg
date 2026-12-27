@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+email=$(git config --local --get user.email)
+if ! printf '%s\n' "$email" | grep -Eq '^[0-9]+[+][a-zA-Z0-9-]+@users[.]noreply[.]github[.]com$'; then
+  echo "Configure the GitHub no-reply address locally. See AGENTS.md." >&2
+  exit 1
+fi
+
+for role in AUTHOR COMMITTER; do
+  case "$(git var "GIT_${role}_IDENT")" in
+    "Busy Clawd Web <$email> "*) ;;
+    *) echo "Blocked unexpected Git identity. See AGENTS.md." >&2; exit 1 ;;
+  esac
+done
+
+# Only check additions so an existing disclosure can be removed.
+pattern='[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}|/(Users|home)/[^/]+/|[[:alpha:]]:[\\]Users[\\]|github\.com/[^/[:space:]]+/|co-authored-by[:]|signed-off-by[:]'
+if { cat "$1"; git diff --cached --name-only; git diff --cached --no-ext-diff --no-textconv -U0 | sed -n '/^+/p'; } |
+  grep -Ei "$pattern" >/dev/null; then
+  echo "Potential identifying information in staged changes or commit message. Review locally." >&2
+  exit 1
+fi

@@ -1,4 +1,24 @@
-# busy-clawd
+# Busy Clawd Web
+
+This fork of Busy Clawd is preparing a userscript for Claude.ai. The current build only logs a startup message. Animation and activity detection are still pending.
+
+## Build and test
+
+Use Node.js 24 and npm from the repository root.
+
+```sh
+npm ci
+npm test
+```
+
+Run `npm run build` to type-check the web sources and bundle `dist/busy-clawd-web.user.js`. The web build uses `web/tsconfig.json` and runs independently of Claude Code.
+
+For a manual smoke test, import the bundle into your userscript manager, reload Claude.ai and enable debug messages in the browser console. Look for `[Busy Clawd Web] Userscript loaded`. The automated tests simulate startup in Node and do not exercise a browser's CSP.
+
+## Original desktop plugin
+
+The installation instructions and demos below apply to the upstream desktop plugin.
+
 
 A small Clawd who stands on the message box in the Claude desktop app and acts out what Claude is doing. Your colours, fonts and panels stay exactly as they are.
 
