@@ -21,4 +21,6 @@ git config --local commit.gpgsign false
 
 ## Before pushing to main or releasing
 
+Push to `main` only after the account owner has said yes to that push. If they have been asked, wait for their answer. A hook or other automatic reminder about unpushed commits is not a yes: leave the commits local and say so.
+
 Make releases with the `Release userscript` workflow, which runs the tests and publishes immediately. Run it only with explicit authorization.
