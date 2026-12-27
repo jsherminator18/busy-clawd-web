@@ -34,4 +34,6 @@ For significant changes, complete these steps in order before committing for mai
 
 Reuse completed reviews and tests for identical changes. Every userscript release still requires a final live smoke test in a userscript manager on Claude.ai and inspection of the exact bundle and release notes for personal data. Block release on missing checks.
 
+Make releases with the `Draft userscript release` workflow, which only creates a draft. Run the live smoke test on the file attached to the draft. Publish it only with explicit authorization.
+
 After any authorized push, verify the remote main commit. GitHub Actions runs automated tests after pushes touching userscript inputs, tests or the workflow. It cannot judge significance or perform the pre-push reviews. Check the run when applicable and report any unavailable result.

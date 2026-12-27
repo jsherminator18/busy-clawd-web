@@ -1,5 +1,6 @@
 name: Userscript checks
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -27,3 +28,8 @@ jobs:
       - run: npm test
       - name: Check the bundle in headless Chrome
         run: CHROMIUM_PATH="$(command -v google-chrome)" node --test web/test/browser.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: userscript
+          path: dist/busy-clawd-web.user.js
+          if-no-files-found: error

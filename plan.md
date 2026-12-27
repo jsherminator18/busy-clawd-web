@@ -15,7 +15,7 @@ The userscript is built but has not been released. It draws the original Clawd a
 - [ ] Confirm that the composer and stop-control selectors work on live Claude.ai. They have only been tested against synthetic pages.
 - [ ] Complete the README checklist on Chromium with Tampermonkey and Firefox with Violentmonkey. Record only versions, outcomes and limitations.
 - [ ] Confirm permission for the character artwork or replace it. The MIT license covers the code, while the character and logo belong to Anthropic.
-- [ ] Complete the release checks in `AGENTS.md`, then distribute only the reviewed userscript with its license notices. Keep the previous working bundle for rollback.
+- [ ] Complete the release checks in `AGENTS.md`, then publish the draft made by the release workflow. Keep the previous working bundle for rollback.
 
 ## Known limitations
 

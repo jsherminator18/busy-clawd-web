@@ -1,0 +1,49 @@
+name: Draft userscript release
+# Run by hand from the Actions tab. It only creates a draft, so the exact file can be tested on Claude.ai before publishing.
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: release
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/userscript.yml
+  draft:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # Release the file that was tested instead of building it again with write access.
+      - uses: actions/download-artifact@v8
+        with:
+          name: userscript
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(sed -n 's|^// @version  *||p' busy-clawd-web.user.js)
+          if ! printf '%s\n' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::Unexpected version in the userscript: $version"
+            exit 1
+          fi
+          tag="v$version"
+          # Listing includes drafts, and a failed request stops the job.
+          releases=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
+          tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if printf '%s\n' "$releases" "${tags//refs\/tags\//}" | grep -Fqx "$tag"; then
+            echo "::error::$tag already exists. Raise the version in package.json, or delete the old draft."
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          Clawd above the message box on Claude.ai.
+
+          **Install or update:** open `busy-clawd-web.user.js` below with a userscript manager, such as Tampermonkey or Violentmonkey, then reload Claude.ai.
+
+          Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
+          NOTES
+          gh release create "$tag" busy-clawd-web.user.js --draft --target "$GITHUB_SHA" \
+            --title "Busy Clawd Web $version" --notes-file notes.md
+          echo "Draft $tag is on the Releases page. Test its file on Claude.ai, then publish it." >> "$GITHUB_STEP_SUMMARY"

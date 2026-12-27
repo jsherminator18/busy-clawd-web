@@ -59,6 +59,16 @@ The browser test looks for Chromium at `/usr/bin/chromium`. Set `CHROMIUM_PATH` 
 
 The browser code is in `web/`. It reuses the desktop plugin's motion and drawing code from `hooks/`, so a change there can affect both. See [plan.md](plan.md) for what is left to do and [AGENTS.md](AGENTS.md) for the rules on commits, reviews and releases.
 
+### Making a release
+
+1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`. Skip this if the current version was never released.
+2. On GitHub, open **Actions**, choose **Draft userscript release** and run it on `main`. It runs all userscript tests and attaches the tested file to a draft release.
+3. Download that file from the draft and go through the checklist below.
+4. Check the file and the notes for personal data, then publish the draft. Publishing creates the version tag.
+5. After the first release, update the notice at the top of this README and point the install steps at the Releases page.
+
+If a check fails, delete the draft, fix the problem and start again.
+
 ### Live verification checklist
 
 Use Chromium with Tampermonkey and Firefox with Violentmonkey. Keep CSP enabled. For each pair record only the browser and manager versions, build version and pass or fail.
