@@ -7,7 +7,9 @@ const result = await build({
   entryPoints: ['web/src/scene.ts'], tsconfig: 'web/tsconfig.json',
   platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
 })
-const { createScene } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+const { createScene: create } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+// Always the same computers, so that only the activity makes a difference.
+const createScene = (random = () => 0) => create(random)
 
 test('uses the original scenes and motion modules without the desktop client', () => {
   const paths = Object.keys(result.metafile.inputs)
@@ -56,4 +58,22 @@ test('keeps thinking for as long as Claude does, and types only when there is no
     return JSON.stringify(parts)
   }
   assert.notEqual(after('thinking'), after('working'))
+})
+
+test('takes another computer for each response and keeps it until the response ends', () => {
+  // Any two different computers look different while he does the same thing.
+  const poses = [0, 0.25, 0.5, 0.75].map(value => {
+    const scene = createScene(() => value)
+    scene('idle', 0, true)
+    return JSON.stringify(scene('command', 0, true))
+  })
+  assert.equal(new Set(poses).size, poses.length)
+  const scene = createScene(() => 0.5)
+  const pose = activity => JSON.stringify(scene(activity, 0, true))
+  const first = pose('command')
+  pose('code')
+  pose('working')
+  assert.equal(pose('command'), first)
+  pose('idle')
+  assert.notEqual(pose('command'), first)
 })

@@ -15,7 +15,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 </tr>
 </table>
 
-<sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes.</sub>
+<sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes. Each response gets one of five computers at random, from a laptop to the giant keyboard he hops on, so any step can happen at any of them.</sub>
 
 > **In development.** There is no release yet, and he has only been tried briefly on the real site. He may not appear in every layout or language.
 >
