@@ -44,8 +44,7 @@ staged() {
 additions() {
   # Other people may be credited by name and address.
   [ -n "$picked" ] || grep -Eiv '^(co-authored|signed-off)-by[:] ' "$1" || true
-  # The line for .mailmap, which gives every commit the account's name, is fine.
-  staged | { grep -Fxv "+$handle <$email>" || true; }
+  staged
 }
 
 # Credits may hold names and addresses, but no links, so this reads the whole message.
@@ -54,9 +53,10 @@ if { [ -n "$picked" ] || cat "$1"; staged; } | grep -Ei 'claude-session[:]|claud
   exit 1
 fi
 
-# Account handles and links to GitHub are fine.
+# Account handles, links to GitHub and the account's own no-reply address are fine. An added line that starts with the
+# address has the plus sign of the diff in front.
 pattern='[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}|/(Users|home)/[^/]+/|[[:alpha:]]:[\\]Users[\\]'
-if additions "$1" | grep -Ei "$pattern" >/dev/null; then
+if additions "$1" | grep -aEio "$pattern" | grep -Fixv -e "$email" -e "+$email" >/dev/null; then
   echo "Potential identifying information in staged changes or commit message. Review locally." >&2
   exit 1
 fi

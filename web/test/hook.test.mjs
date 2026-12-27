@@ -47,6 +47,7 @@ test('the commit hook checks staged content whatever the color settings, and lea
     ['claude.txt', 'claude', 'Credit Claude\n\n' + trailer('Co-Authored-By', `Claude <${['noreply', 'anthropic.com'].join('@')}>`)],
     ['person.txt', 'person', 'Credit someone\n\n' + trailer('Co-authored-by', `Someone <${address}>`)],
     ['.mailmap', `example <${noreply}>`, 'Add a mailmap'],
+    ['own.txt', `${noreply}\nWrite to example <${noreply}>.`, `Mention ${noreply}`],
   ]
   for (const [file, text, message] of allowed) {
     await write(file, text)
@@ -60,7 +61,9 @@ test('the commit hook checks staged content whatever the color settings, and lea
     ['text', 'Session trailer\n\n' + trailer('Claude-Session', 'abc'), /AI chats or sessions/],
     ['text', 'Link in a credit\n\n' + trailer('Co-Authored-By', `Claude ${session}`), /AI chats or sessions/],
     ['text', 'Link in a sign-off\n\n' + trailer('Signed-off-by', `Someone ${session}`), /AI chats or sessions/],
-    [`Write to example <${noreply}>`, 'Own address', /identifying information/],
+    [`${noreply} ${address}`, 'Address next to our own', /identifying information/],
+    [['2+other', 'users.noreply.github.com'].join('@'), 'Another no-reply address', /identifying information/],
+    ['text', `Write to ${address}`, /identifying information/],
   ]
   for (const [text, message, reason] of blocked) {
     await write('blocked.txt', text)
