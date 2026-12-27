@@ -43,7 +43,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 - **He thinks between steps,** with his last work still on the screen. When the page doesn't say what Claude is doing, he types after about a second. That is only for show.
 - **He hops when a response is done.** If you stop it, or the page says that it failed, he waits at his desk for half a minute instead.
 - **He sits still at his desk** while Claude waits for you to answer a question.
-- **He squashes text on his laptop** while the conversation is compacted, and **puts on his nightcap** when your usage reaches 100%. The nightcap hasn't been seen on the real page yet.
+- **He squashes text on his laptop** while the conversation is compacted, and **puts on his nightcap** when your usage reaches 100%.
 - **A mini Clawd stands beside him for each agent,** up to five if the message box is wide enough. If agents are still at work after the response, he stays at his desk to watch them.
 - **A small terminal** stands beside him while a command runs in the background and he isn't at his desk. It shows whether the command failed.
 - **He turns up in one of nine ways** when you open a session or reload.
