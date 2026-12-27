@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-email=$(git config --local --get user.email)
+email=$(git config --local --get user.email || true)
 if ! printf '%s\n' "$email" | grep -Eq '^[0-9]+[+][a-zA-Z0-9-]+@users[.]noreply[.]github[.]com$'; then
   echo "Configure the GitHub no-reply address locally. See AGENTS.md." >&2
   exit 1
@@ -14,10 +14,25 @@ for role in AUTHOR COMMITTER; do
   esac
 done
 
-# Only check additions so an existing disclosure can be removed.
-pattern='[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}|/(Users|home)/[^/]+/|[[:alpha:]]:[\\]Users[\\]|github\.com/[^/[:space:]]+/|co-authored-by[:]|signed-off-by[:]'
-if { cat "$1"; git diff --cached --name-only; git diff --cached --no-ext-diff --no-textconv -U0 | sed -n '/^+/p'; } |
-  grep -Ei "$pattern" >/dev/null; then
+additions() {
+  cat "$1"
+  git diff --cached --name-only
+  # Only check additions so an existing disclosure can be removed.
+  git diff --cached --no-ext-diff --no-textconv -U0 | sed -n '/^+/p'
+}
+
+# Commits belong to the account owner alone, with no co-authors or links to AI chats.
+attribution='co-authored-by[:]|signed-off-by[:]|claude-session[:]|generated with .?claude|claude\.ai/(code/session_|chat/|share/)'
+if additions "$1" | grep -Ei "$attribution" >/dev/null; then
+  echo "Remove co-author, sign-off or AI session lines from the commit message and staged changes." >&2
+  exit 1
+fi
+
+# The no-reply address holds the account handle. Links to other GitHub repositories are fine.
+handle=${email#*+}
+handle=${handle%@*}
+pattern='[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}|/(Users|home)/[^/]+/|[[:alpha:]]:[\\]Users[\\]'
+if additions "$1" | grep -Ei "$pattern|(^|[^[:alnum:]-])$handle([^[:alnum:]-]|\$)" >/dev/null; then
   echo "Potential identifying information in staged changes or commit message. Review locally." >&2
   exit 1
 fi
