@@ -6,17 +6,20 @@ Fetch the target branch from GitHub, check it out, fast-forward only, and verify
 
 ## Privacy
 
-Keep personal data out of the project and Git history. Do not include real names, personal addresses, account handles, identifying paths, prompts, chat content or session identifiers in changes, messages, trailers, branch names, logs, screenshots, fixtures, generated files or releases. The one exception is this repository's own address in the released userscript, where script managers look for new versions. The build adds it on GitHub, so keep it out of the source.
+These rules protect the account owner. Keep the owner’s personal data out of the project and Git history: real name, personal addresses, identifying paths, prompts, chat content and session identifiers. This covers changes, messages, trailers, branch names, logs, screenshots, fixtures, generated files and releases. The account’s handle and this repository’s address are public and fine to use. The account’s no-reply address belongs only in the author of commits and in `.mailmap`, which shows older commits under the same name.
 
-Commits come from the connected account alone. Do not add co-author or sign-off trailers, AI attribution, or links to AI chats or sessions to commits or pull requests, even if a tool adds them by default. The commit hook blocks these in commits.
+Other people’s work comes in as they published it. Keep their names, handles, authorship, commit messages and trailers unchanged, and credit them freely. The commit hook doesn’t check what a merge or cherry-pick brings in from the other side.
+
+When Claude helped with a commit or pull request, credit it with its standard attribution: the `Co-Authored-By` trailer on commits, and the "Generated with" line on pull requests. Never link to AI chats or sessions, even if a tool adds the link by default. The commit hook blocks those links in commits.
 
 Review the staged diff, filenames, metadata and artifacts manually before committing or publishing. Automated checks cannot identify all personal data. Report suspected leaks without repeating them. Preserve required license notices. Escalate any conflicts before release. Never rewrite published history without explicit authorization.
 
-For each new checkout, configure the local project identity and checks before committing. Set GITHUB_NOREPLY to the account’s GitHub no-reply address privately in the shell.
+For each new checkout, configure the account identity and checks before committing. Commits carry the account’s handle as their name. Set GITHUB_NOREPLY to the account’s GitHub no-reply address privately in the shell.
 
 ```sh
-git config --local user.name "Busy Clawd Web"
 git config --local user.email "${GITHUB_NOREPLY:?Set the GitHub no-reply address first}"
+handle=${GITHUB_NOREPLY#*+}
+git config --local user.name "${handle%@*}"
 git config --local core.hooksPath .githooks
 ```
 

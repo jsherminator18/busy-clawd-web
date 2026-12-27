@@ -7,32 +7,55 @@ if ! printf '%s\n' "$email" | grep -Eq '^[0-9]+[+][a-zA-Z0-9-]+@users[.]noreply[
   exit 1
 fi
 
-for role in AUTHOR COMMITTER; do
+# The no-reply address holds the account handle, which is also the name on commits.
+handle=${email#*+}
+handle=${handle%@*}
+
+# The commit that is being merged or cherry-picked, if any. A cherry-picked one keeps its author and message.
+picked=$(git rev-parse -q --verify CHERRY_PICK_HEAD || true)
+theirs=${picked:-$(git rev-parse -q --verify MERGE_HEAD || true)}
+
+roles='AUTHOR COMMITTER'
+[ -z "$picked" ] || roles=COMMITTER
+for role in $roles; do
   case "$(git var "GIT_${role}_IDENT")" in
-    "Busy Clawd Web <$email> "*) ;;
+    "$handle <$email> "*) ;;
     *) echo "Blocked unexpected Git identity. See AGENTS.md." >&2; exit 1 ;;
   esac
 done
 
-additions() {
-  cat "$1"
-  git diff --cached --name-only
-  # Only check additions so an existing disclosure can be removed.
-  git diff --cached --no-color --no-ext-diff --no-textconv -U0 | sed -n '/^+/p'
+# Only check additions so an existing disclosure can be removed.
+added() {
+  git diff --cached --name-only "$@"
+  git diff --cached --no-color --no-ext-diff --no-textconv -U0 "$@" | sed -n '/^+/p'
 }
 
-# Commits belong to the account owner alone, with no co-authors or links to AI chats.
-attribution='co-authored-by[:]|signed-off-by[:]|claude-session[:]|generated with .?claude|claude\.ai/(code/session_|chat/|share/)'
-if additions "$1" | grep -Ei "$attribution" >/dev/null; then
-  echo "Remove co-author, sign-off or AI session lines from the commit message and staged changes." >&2
+# These checks protect the account owner. What other people wrote comes in as they published it, so a merge or
+# cherry-pick is only checked for what is on neither side.
+staged() {
+  if [ -n "$theirs" ]; then
+    { added "$theirs" | sed 's/^/m/'; added | sed 's/^/h/'; } |
+      awk '{ line = substr($0, 2) } /^m/ { new[line] = 1; next } line in new { print line }'
+  else
+    added
+  fi
+}
+
+additions() {
+  # Other people may be credited by name and address.
+  [ -n "$picked" ] || grep -Eiv '^(co-authored|signed-off)-by[:] ' "$1" || true
+  # The line for .mailmap, which gives every commit the account's name, is fine.
+  staged | { grep -Fxv "+$handle <$email>" || true; }
+}
+
+if additions "$1" | grep -Ei 'claude-session[:]|claude\.ai/(code/session_|chat/|share/)' >/dev/null; then
+  echo "Remove links to AI chats or sessions from the commit message and staged changes." >&2
   exit 1
 fi
 
-# The no-reply address holds the account handle. Links to other GitHub repositories are fine.
-handle=${email#*+}
-handle=${handle%@*}
+# Account handles and links to GitHub are fine.
 pattern='[[:alnum:]_.%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}|/(Users|home)/[^/]+/|[[:alpha:]]:[\\]Users[\\]'
-if additions "$1" | grep -Ei "$pattern|(^|[^[:alnum:]-])$handle([^[:alnum:]-]|\$)" >/dev/null; then
+if additions "$1" | grep -Ei "$pattern" >/dev/null; then
   echo "Potential identifying information in staged changes or commit message. Review locally." >&2
   exit 1
 fi
