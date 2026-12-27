@@ -6,6 +6,7 @@ function element(ownerDocument, { left = 100, top = 300, width = 600, height = 1
   return {
     ownerDocument,
     isConnected: true,
+    querySelector: () => null,
     checkVisibility: () => true,
     getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }),
   }
@@ -15,14 +16,11 @@ test('finds one visible composer and rejects ambiguous or absent matches', (cont
   const fixture = { documentElement: { clientWidth: 800, clientHeight: 600 } }
   const composer = element(fixture)
   const editor = element(fixture)
-  editor.closest = (selector) => selector === 'fieldset' ? composer : null
+  editor.closest = selector => selector.startsWith('fieldset') ? composer : null
+  editor.matches = selector => selector === '.ProseMirror'
   const hiddenEditor = { ...editor, checkVisibility: () => false }
-  const unrelatedEditor = { ...editor, closest: () => null }
-  const editors = [hiddenEditor, unrelatedEditor, editor]
-  fixture.querySelectorAll = (selector) => {
-    assert.equal(selector, '.ProseMirror[contenteditable="true"]')
-    return editors
-  }
+  const editors = [hiddenEditor, editor]
+  fixture.querySelectorAll = () => editors
   globalThis.document = fixture
   context.after(() => { delete globalThis.document })
 
@@ -31,11 +29,12 @@ test('finds one visible composer and rejects ambiguous or absent matches', (cont
   const secondComposer = element(fixture)
   const secondEditor = {
     ...editor,
-    closest: (selector) => selector === '[data-testid="chat-input"]' ? secondComposer : null,
+    closest: (selector) => selector.startsWith('fieldset') ? secondComposer : null,
   }
   editors.push(secondEditor)
   assert.equal(findComposer(), null)
 
+  editor.isConnected = false
   composer.isConnected = false
   assert.equal(findComposer(), secondComposer)
 

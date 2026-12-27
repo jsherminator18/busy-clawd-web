@@ -27,8 +27,17 @@ test('isolated content script on a synthetic page under restrictive CSP', async 
     const result = await session.send('Runtime.evaluate', { expression: script, contextId: executionContextId })
     assert.equal(result.exceptionDetails, undefined)
   }
+  const status = page.locator('[data-busy-clawd-status]')
+  const check = state => status.filter({ hasText: 'Busy Clawd · ' + state }).waitFor()
+  const aligned = selector => page.waitForFunction(sel => {
+    const canvas = document.querySelector('canvas[data-busy-clawd]')
+    const target = document.querySelector(sel)
+    return canvas && !canvas.hidden && target &&
+      canvas.getBoundingClientRect().bottom === Math.floor(target.getBoundingClientRect().top) - 8
+  }, selector)
   const marker = page.locator('canvas[data-busy-clawd]')
   assert.equal(await marker.count(), 1)
+  await check('no unique composer')
   assert.ok(await marker.isHidden())
   await page.evaluate(html => {
     const main = document.querySelector('main')
@@ -40,18 +49,92 @@ test('isolated content script on a synthetic page under restrictive CSP', async 
   assert.equal(await marker.evaluate(c => c.width), 192)
   assert.equal(await marker.evaluate(c => getComputedStyle(c).pointerEvents), 'none')
   assert.ok(await page.locator('.ProseMirror').evaluate(e => e === document.activeElement))
+  await check('idle')
   const idle = await marker.evaluate(c => c.toDataURL())
   await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, idle)
+  await check('working')
   await page.locator('button').evaluate(b => b.removeAttribute('aria-label'))
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, idle)
   await page.locator('main').evaluate(m => { m.style.marginTop = '100px' })
-  await page.waitForFunction(() => document.querySelector('canvas').getBoundingClientRect().bottom ===
-    Math.floor(document.querySelector('fieldset').getBoundingClientRect().top) - 8)
+  await aligned('fieldset')
   await page.locator('main').evaluate((m, html) => m.insertAdjacentHTML('beforeend', html), composer)
   await marker.waitFor({ state: 'hidden' })
   await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/new'); m.innerHTML = html }, composer)
   await marker.waitFor({ state: 'visible' })
   assert.equal(await marker.count(), 1)
+  await page.locator('fieldset').evaluate(f => f.replaceWith(...f.children))
+  await check('no unique composer')
+  await marker.waitFor({ state: 'hidden' })
+  await page.locator('main').evaluate(m => {
+    m.innerHTML = '<form><textarea></textarea><button aria-label="Send"></button></form>' +
+      '<div data-testid="chat-input"><div class="ProseMirror" contenteditable="true"><br></div></div>'
+  })
+  await aligned('[data-testid="chat-input"]')
+  await check('idle')
+  await page.locator('main').evaluate(m => {
+    m.innerHTML = '<fieldset><div data-testid="chat-input"><div class="ProseMirror" contenteditable="true"><br></div></div>' +
+      '<button aria-label="Stop response"></button></fieldset>'
+  })
+  await aligned('fieldset')
+  await check('working')
+  await page.locator('main').evaluate(m => { m.style.marginTop = '0px' })
+  await check('no room')
+  await page.locator('main').evaluate(m => {
+    m.style.marginTop = '150px'
+    m.innerHTML = '<textarea data-testid="chat-input"></textarea>'
+  })
+  await check('idle')
+  await marker.waitFor({ state: 'visible' })
+  // Claude Code has a separate editor and action row, with no fieldset.
+  await page.locator('main').evaluate(m => {
+    m.innerHTML = `<div data-perf-region="composer">
+      <div data-cds="ChatComposer">
+        <div data-cds="ChatComposerEditor">
+          <div role="textbox" data-testid="code-prompt-input" data-message-box
+            class="tiptap ProseMirror" contenteditable="true"><br></div>
+        </div>
+        <div data-cds="ChatComposerActions"><button data-testid="code-prompt-send" aria-label="Send"></button></div>
+      </div>
+    </div>`
+    m.querySelector('[data-cds="ChatComposer"]').style.padding = '24px'
+  })
+  await aligned('[data-cds="ChatComposer"]')
+  await check('idle')
+  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  await check('working')
+  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Send'))
+  await check('idle')
+  // A second rich-text editor cannot displace a recognized composer.
+  await page.locator('main').evaluate(m => {
+    m.insertAdjacentHTML('afterbegin', '<section class="ProseMirror" contenteditable="true"><br></section>')
+  })
+  await aligned('[data-cds="ChatComposer"]')
+
+  // Replace the entire editor, losing all framework classes and test IDs.
+  await page.locator('main').evaluate(m => {
+    m.innerHTML = '<section role="search"><textarea></textarea></section>' +
+      '<form><div role="textbox" contenteditable="plaintext-only"><br></div><button aria-label="Send message"></button></form>'
+    m.querySelector('form').style.padding = '18px'
+  })
+  await aligned('form')
+  await page.locator('form button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  await check('working')
+  await page.locator('form').evaluate(f => f.setAttribute('inert', ''))
+  await check('no unique composer')
+  await marker.waitFor({ state: 'hidden' })
+  await page.locator('form').evaluate(f => f.removeAttribute('inert'))
+  await check('working')
+  await page.evaluate(() => {
+    document.querySelector('canvas[data-busy-clawd]').remove()
+    document.querySelector('[data-busy-clawd-status]').remove()
+  })
+  await aligned('form')
+  await check('working')
+  assert.equal(await marker.count(), 1)
+  assert.equal(await status.count(), 1)
+  await page.locator('form').evaluate(f => f.remove())
+  await check('no unique composer')
+  await marker.waitFor({ state: 'hidden' })
   assert.deepEqual(errors, [])
 })

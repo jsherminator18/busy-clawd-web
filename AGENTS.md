@@ -18,8 +18,18 @@ git config --local user.email "${GITHUB_NOREPLY:?Set the GitHub no-reply address
 git config --local core.hooksPath .githooks
 ```
 
-## Before every userscript release
+## Before pushing to main or releasing
 
-1. Simplify the changed code first. Remove duplication and unnecessary complexity while preserving behavior.
-2. Review the simplified diff and built userscript for correctness, privacy, permissions, CSP compatibility, regressions and test coverage. Resolve findings and review any fixes again.
-3. Run npm ci and npm test. Smoke-test the final bundle in a userscript manager on Claude.ai. Inspect metadata and release notes for personal data. Record the checks and findings without private details. Block release on unresolved findings or missing checks.
+Assess the entire outgoing diff by risk, even for a one-line fix. A change is significant if it affects behavior, composer detection, rendering, permissions, privacy, security, dependencies, builds, CI or release controls. Include substantial refactors and meaningful changes to test coverage. Use the full process for mixed or uncertain changes.
+
+For routine edits such as typos, comments, formatting or documentation with no behavior or policy impact, inspect the diff, run relevant checks and keep the privacy checks above. Skip dedicated review agents and the full suite.
+
+For significant changes, the lead coordinates these steps in order before committing for main or releasing.
+
+1. Have a GPT-6.2 Sol medium subagent simplify the changes while preserving behavior. Review its suggestions and apply useful edits.
+2. Have a separate GPT-6.2 Sol medium subagent independently review the resulting diff and any affected bundle for correctness, privacy, permissions, CSP compatibility, regressions and test gaps. Resolve findings and have fixes reviewed again. If delegation is unavailable, perform separate passes and disclose the limitation.
+3. Run `npm ci`, `npm test` and `npm run test:browser`. Check the final staged diff and Git identity. Report the review outcome and tests without private details. Stop on unresolved findings or failed checks.
+
+Reuse completed reviews and tests for identical changes. Every userscript release still requires a final live smoke test in a userscript manager on Claude.ai and inspection of the exact bundle and release notes for personal data. Block release on missing checks.
+
+After any authorized push, verify the remote main commit. GitHub Actions runs automated tests after pushes touching userscript inputs, tests or the workflow. It cannot judge significance or perform the pre-push reviews. Check the run when applicable and report any unavailable result.
