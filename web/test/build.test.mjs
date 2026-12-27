@@ -7,6 +7,7 @@ const script = await readFile('dist/busy-clawd-web.user.js', 'utf8')
 // Only builds on GitHub know where new versions are.
 const repository = process.env.GITHUB_REPOSITORY
 const latest = repository && `https://github.com/${repository}/releases/latest/download/busy-clawd-web.user.js`
+const icon = await readFile('web/icon.png', 'base64')
 const license = await readFile('LICENSE', 'utf8')
 
 for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
@@ -16,7 +17,7 @@ for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
     assert.ok(bundle.startsWith('// ==UserScript=='))
     const directives = [...bundle.matchAll(/^\/\/\s+@(\S+)(.*)$/gm)].map(([, key, value]) => [key, value.trim()])
     assert.deepEqual(directives.filter(([key]) => !['name','namespace','version','description'].includes(key)), [
-      ['match', 'https://claude.ai/*'], ['run-at', 'document-idle'], ['noframes', ''],
+      ['icon', 'data:image/png;base64,' + icon], ['match', 'https://claude.ai/*'], ['run-at', 'document-idle'], ['noframes', ''],
       ['sandbox', 'DOM'], ['inject-into', 'content'],
       ...(latest && !file.includes('debug') ? [['updateURL', latest], ['downloadURL', latest]] : []),
     ])

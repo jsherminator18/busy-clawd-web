@@ -3,11 +3,14 @@ import { readFile } from 'node:fs/promises'
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 const license = await readFile('LICENSE', 'utf8')
+// Clawd himself. It is part of the script, so that showing it doesn't contact another site.
+const icon = await readFile('web/icon.png', 'base64')
 const metadata = `// ==UserScript==
 // @name         Busy Clawd Web
 // @namespace    urn:busy-clawd-web
 // @version      ${version}
 // @description  Animate Busy Clawd on the message box in Claude Code on the web
+// @icon         data:image/png;base64,${icon}
 // @match        https://claude.ai/*
 // @run-at       document-idle
 // @noframes
