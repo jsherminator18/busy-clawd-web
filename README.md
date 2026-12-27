@@ -17,7 +17,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 <sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes. Each response gets one of five computers at random, from a laptop to the giant keyboard he hops on, so any step can happen at any of them.</sub>
 
-> **In development.** He works on the real site, but a few scenes haven't been seen there yet, and Claude.ai can change at any time. Step labels are only recognised in English.
+> **In development.** He works on the real site, but Claude.ai can change at any time. Step labels are only recognised in English.
 >
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
@@ -29,7 +29,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
 
-**To update him,** do nothing: from version 0.3.0 on, your manager looks for new versions by itself, unless you turned that off. If you have 0.2.0, open the link above once more.
+**To update him,** do nothing: your manager looks for new versions by itself, unless you turned that off.
 
 **To remove him,** delete the script in your manager.
 
