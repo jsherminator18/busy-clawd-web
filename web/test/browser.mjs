@@ -24,7 +24,7 @@ async function fixture(t, file) {
   await page.goto('https://claude.ai/code')
   await page.evaluate(() => {
     history.pushState({}, '', '/code/session_example')
-    sessionStorage.setItem('busy-clawd-wanted-parts', JSON.stringify([JSON.stringify(['no longer wanted', 'in page: <i></i>'])]))
+    sessionStorage.setItem('busy-clawd-failed-parts', JSON.stringify([JSON.stringify(['no longer wanted', 'in page: <i></i>'])]))
   })
   const session = await page.context().newCDPSession(page)
   const { frameTree } = await session.send('Page.getFrameTree')
@@ -301,7 +301,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
     'working line | # background command running', 'working line | # subagents working, # background command running',
     'working line | # task running', 'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
-  assert.equal(missing, 'Page parts not seen yet: none')
+  assert.match(missing, /^Script built: \d{4}-\d\d-\d\d \d\d:\d\d UTC\nPage parts not seen yet: none$/)
   assert.match(parts, /^== failure ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Something went wrong with ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)

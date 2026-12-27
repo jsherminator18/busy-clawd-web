@@ -2,8 +2,10 @@ import { capture, topicNames } from './capture'
 import { isSession, readCommandNames, readStates, stepFor } from './claude'
 
 // Only the diagnostic build includes this file.
+declare const BUILT: string
+
 const storageKey = 'busy-clawd-phrases'
-const partsKey = 'busy-clawd-wanted-parts'
+const partsKey = 'busy-clawd-failed-parts'
 const captureEvery = 500
 const maxEntries = 400
 
@@ -71,7 +73,7 @@ export function createDebug() {
     })
     lines.sort((a, b) => Number(b.startsWith('?')) - Number(a.startsWith('?')) || a.localeCompare(b))
     const missing = topicNames.filter(topic => !parts.has(topic))
-    lines.push('', `Page parts not seen yet: ${missing.join(', ') || 'none'}`)
+    lines.push('', `Script built: ${BUILT}`, `Page parts not seen yet: ${missing.join(', ') || 'none'}`)
     for (const [topic, found] of parts) lines.push('', `== ${topic} ==`, ...found)
     list.value = lines.join('\n')
   }

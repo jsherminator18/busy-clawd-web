@@ -15,12 +15,15 @@ const metadata = `// ==UserScript==
 // @inject-into  content
 // ==/UserScript==`
 
+// Shown in the diagnostic build, where it tells one version from the next.
+const built = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+
 for (const diagnostics of [false, true]) {
   await build({
     tsconfig: 'web/tsconfig.json',
     entryPoints: ['web/src/main.ts'],
     outfile: diagnostics ? 'dist/busy-clawd-web-debug.user.js' : 'dist/busy-clawd-web.user.js',
-    define: { DIAGNOSTICS: String(diagnostics) },
+    define: { DIAGNOSTICS: String(diagnostics), BUILT: JSON.stringify(built) },
     bundle: true,
     platform: 'browser',
     format: 'iife',
