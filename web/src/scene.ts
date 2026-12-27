@@ -10,13 +10,20 @@ const acts: Record<Activity, Doing['act']> = {
   working: 'think',
   replying: 'reply',
   done: 'done',
+  command: 'command',
+  code: 'code',
+  read: 'read',
+  web: 'web',
+  team: 'team',
 }
 const laptop = 4
 const typingAfter = Math.ceil(1000 / FRAME_MS)
 const maxCatchUp = 12
 
 function doing(activity: Activity): Doing {
-  return { act: acts[activity], task: null, computer: laptop, helpers: [], born: 0 }
+  // One agent stands in for however many there are. It is only seen on his screen.
+  const helpers = activity === 'team' ? [1] : []
+  return { act: acts[activity], task: null, computer: laptop, helpers, born: helpers.length }
 }
 
 function start(activity: Activity) {
@@ -51,7 +58,7 @@ export function createScene(): (activity: Activity, frameIndex: number, reduced:
 
     if (reduced) {
       const shown = live.shown && { act: live.shown.act, t: 18 }
-      return frame(live.scene, 18, live.computer, shown, undefined, 0, undefined, false, stillOf(live))
+      return frame(live.scene, 18, live.computer, shown, { helpers: live.helpers, room: 0 }, 0, undefined, false, stillOf(live))
     }
 
     // Keep a long stall from running an unbounded batch of animation steps.
@@ -66,6 +73,6 @@ export function createScene(): (activity: Activity, frameIndex: number, reduced:
     }
     previousFrame = frameIndex
 
-    return frame(live.scene, timeOf(live), live.computer, live.shown, undefined, dropOf(live), idleOf(live), live.lids.shut > 0, betweenOf(live))
+    return frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: live.helpers, room: 0 }, dropOf(live), idleOf(live), live.lids.shut > 0, betweenOf(live))
   }
 }

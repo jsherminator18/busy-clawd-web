@@ -6,7 +6,12 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 <tr>
 <td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>He blinks and passes the time</td>
 <td align="center" width="33%"><img src="docs/thinking-again.gif" alt="Clawd sits at his desk under a thought bubble"><br><b>Claude starts</b><br>He thinks at his laptop</td>
-<td align="center" width="33%"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>About a second later</b><br>He types until Claude stops</td>
+<td align="center" width="33%"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>No step to show</b><br>He types after about a second</td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Running a command</b><br>He works in a terminal</td>
+<td align="center" width="33%"><img src="docs/edit.gif" alt="A red line of code is swapped for a green one"><br><b>Editing a file</b><br>Red line out, green line in</td>
+<td align="center" width="33%"><img src="docs/web.gif" alt="A web page loads and scrolls"><br><b>On the web</b><br>He browses pages</td>
 </tr>
 </table>
 
@@ -29,16 +34,17 @@ If your manager doesn't offer to install the script, create a new script in it, 
 ## Good to know
 
 - **Claude Code only:** he stays hidden in regular Claude.ai chats. The script still loads there, because moving between chat and Claude Code doesn't reload the page.
-- **He follows the stop button.** He works while it is visible and rests shortly after it goes. When he starts typing is only for show and doesn't mean a response has begun.
+- **He follows the stop button.** He works while it is visible and rests shortly after it goes.
+- **He matches the step Claude is on:** a command, an edit, reading or searching, the web, or an agent. He goes by the label of the newest step, such as "Running a command". Between steps, or when he doesn't know the label, he thinks for a second and then types. That typing is only for show. Labels are only recognised in English.
 - **He doesn't celebrate yet,** because a finished response and a cancelled one look the same to him.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
 - **He never gets in the way:** clicks pass straight through him.
 - **Reduced motion** keeps him still.
-- Outfits, helpers, click reactions and messages are only in the [desktop plugin](docs/desktop-plugin.md).
+- Outfits, helpers beside him, click reactions and messages are only in the [desktop plugin](docs/desktop-plugin.md).
 
 ## Privacy
 
-He looks at the page's structure, such as where the message box is and whether a stop button is showing. He never reads what you or Claude write. He makes no network requests, stores nothing and asks for no special userscript permissions.
+He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", to pick a scene. Claude may have worded that label. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing and asks for no special userscript permissions.
 
 ## Development
 

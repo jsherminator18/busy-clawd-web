@@ -1,4 +1,4 @@
-import type { Signals } from './activity'
+import type { Signals, Step } from './activity'
 import { visibleRect } from './placement.ts'
 
 // Everything that depends on the markup of Claude.ai lives here.
@@ -17,12 +17,24 @@ const sendControl = 'button:is([aria-label="Send" i], [aria-label="Send message"
   standardStop + ')'
 const hiddenEditor = '[hidden], [inert], [aria-hidden="true"], [role="search"]'
 
+// A step in the transcript. Its label is a general one such as "Running a command", kept apart from any file name.
+const stepRow = '[data-cds="TurnStatus"][data-tool-anchor]'
+const busyLabel = 'busy|'
+const steps: readonly (readonly [RegExp, Step])[] = [
+  [/^(running|starting|launching|waiting)\b.*\b((sub-?)?agents?|workflows?)\b/i, 'team'],
+  [/^(browsing|fetching)\b|^(searching|opening|reading)\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
+  [/^(editing|writing|creating)\b/i, 'code'],
+  [/^(reading|searching|finding|listing|viewing)\b/i, 'read'],
+  [/^running\b/i, 'command'],
+]
+
 // How far from a bare input its stop button can be, in pixels.
 const nearby = 80
 
 // Attributes that can change what the selectors match or what is visible.
 export const observedAttributes = ['aria-label', 'aria-hidden', 'data-testid', 'contenteditable', 'class',
-  'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert']
+  'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert',
+  'data-state', 'data-morph-key', 'data-tool-anchor']
 
 /** He only belongs in Claude Code. Moving between it and chat doesn't reload the page, so this is checked each time. */
 export const isClaudeCode = (): boolean => /^\/code(\/|$)/.test(location.pathname)
@@ -64,6 +76,15 @@ function areaWithStop(input: HTMLElement, stop: string): HTMLElement {
   return input
 }
 
+/** The newest step, while it is running and its label is one he knows. */
+function readStep(): Step | undefined {
+  const row = [...document.querySelectorAll(stepRow)].at(-1)
+  if (row?.getAttribute('data-state') !== 'busy') return undefined
+  const key = row.querySelector(`[data-morph-key^="${busyLabel}"]`)?.getAttribute('data-morph-key')
+  const label = key?.slice(busyLabel.length).trim() ?? ''
+  return steps.find(([pattern]) => pattern.test(label))?.[1]
+}
+
 export function readSignals(anchor: HTMLElement): Signals {
   const codeComposer = anchor.matches(codeInput) || anchor.querySelector(codeInput)
   const stop = `button:is(${codeComposer ? stopControl + ', ' + codeStopControl : stopControl})` +
@@ -78,5 +99,8 @@ export function readSignals(anchor: HTMLElement): Signals {
   })
 
   // Only structural controls are sampled. Stream and completion are unverified.
-  return controls.length > 1 ? { generating: false, reset: true } : { generating: controls.length === 1 }
+  if (controls.length > 1) return { generating: false, reset: true }
+  if (!controls.length) return { generating: false }
+  const step = readStep()
+  return step ? { generating: true, step } : { generating: true }
 }

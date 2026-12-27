@@ -23,9 +23,38 @@ const stopControl = ({ excluded = false, rendered = true, visible = true } = {})
   getClientRects: () => rendered ? [{}] : [],
 })
 
+const row = (state, label) => ({
+  getAttribute: () => state,
+  querySelector: () => label === undefined ? null : { getAttribute: () => 'busy|' + label },
+  get textContent() { assert.fail('Step detection must not read text') },
+})
+const showing = (...rows) => { globalThis.document = { querySelectorAll: () => rows } }
+showing()
+
 test('reports only visible, unambiguous stop controls without reading content', () => {
   const unusable = [{ excluded: true }, { rendered: false }, { visible: false }].map(stopControl)
   assert.deepEqual(readSignals(composer(...unusable)), { generating: false })
   assert.deepEqual(readSignals(composer(...unusable, stopControl())), { generating: true })
   assert.deepEqual(readSignals(composer(stopControl(), stopControl())), { generating: false, reset: true })
+})
+
+test('names the newest running step by its general label', t => {
+  t.after(() => showing())
+  const step = (...rows) => {
+    showing(...rows)
+    return readSignals(composer(stopControl())).step
+  }
+  for (const [label, expected] of [
+    ['Running a command', 'command'], ['Running 3 commands', 'command'],
+    ['Editing', 'code'], ['Writing a file', 'code'],
+    ['Reading', 'read'], ['Searching', 'read'],
+    ['Searching the web', 'web'], ['Fetching', 'web'],
+    ['Running an agent', 'team'], ['Running 2 agents', 'team'],
+    ['Tidying up', undefined], ['', undefined], [undefined, undefined],
+  ]) assert.equal(step(row('busy', label)), expected, label)
+  assert.equal(step(row('busy', 'Editing'), row('busy', 'Running a command')), 'command')
+  assert.equal(step(row('busy', 'Editing'), row('done')), undefined)
+  // A step left running does not matter once Claude has stopped.
+  showing(row('busy', 'Editing'))
+  assert.deepEqual(readSignals(composer()), { generating: false })
 })

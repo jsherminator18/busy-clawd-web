@@ -91,3 +91,17 @@ test('navigation, a missing composer and ambiguous controls reset a turn quietly
     [70, generating, 'working'],
   ])
 })
+
+test('follows each step and goes back to thinking in between', () => {
+  replay([
+    [0, generating, 'working'],
+    [10, { generating: true, step: 'command' }, 'command'],
+    [20, { generating: true, step: 'code' }, 'code'],
+    [30, ready, 'code', 180],
+    [40, { generating: true, step: 'code' }, 'code'],
+    [50, generating, 'working'],
+    [60, { generating: true, step: 'read' }, 'read'],
+    [70, ready, 'read', 180],
+    [250, ready, 'idle'],
+  ])
+})

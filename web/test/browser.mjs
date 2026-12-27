@@ -176,6 +176,20 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     await button.evaluate((b, name) => { b.style[name] = '' }, key)
     await check('working')
   }
+  // He follows the newest step while it runs.
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('afterbegin',
+    '<div data-cds="TurnStatus" data-tool-anchor="1" data-state="busy">' +
+    '<span data-morph-key="busy|Running a command">Running a command</span></div>'))
+  await check('command')
+  const step = page.locator('[data-tool-anchor]')
+  for (const [text, state] of [['Editing', 'code'], ['Something new', 'working'], ['Reading', 'read']]) {
+    await step.locator('span').evaluate((s, value) => { s.dataset.morphKey = 'busy|' + value }, text)
+    await check(state)
+  }
+  await step.evaluate(s => { s.dataset.state = 'done' })
+  await check('working')
+  await step.evaluate(s => { s.dataset.state = 'busy' })
+  await check('read')
   await label(button, 'Send')
   await check('idle')
   // A second rich-text editor cannot displace a recognized composer.

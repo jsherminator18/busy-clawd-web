@@ -1,7 +1,10 @@
-export type Activity = 'idle' | 'working' | 'replying' | 'done'
+/** A kind of step that has its own scene. */
+export type Step = 'command' | 'code' | 'read' | 'web' | 'team'
+export type Activity = 'idle' | 'working' | 'replying' | 'done' | Step
 
 export type Signals = {
   generating: boolean
+  step?: Step
   streaming?: boolean
   succeeded?: boolean
   reset?: boolean
@@ -27,7 +30,7 @@ export function createTracker() {
         deadline = null
       }
 
-      const active = activity === 'working' || activity === 'replying'
+      const active = activity !== 'idle' && activity !== 'done'
       if (signals.reset) {
         activity = 'idle'
         deadline = null
@@ -37,7 +40,7 @@ export function createTracker() {
         deadline = nowMs + celebrationMs
         awaitingStopRemoval = signals.generating
       } else if (signals.generating && !awaitingStopRemoval) {
-        activity = signals.streaming || activity === 'replying' ? 'replying' : 'working'
+        activity = signals.step ?? (signals.streaming || activity === 'replying' ? 'replying' : 'working')
         deadline = null
       } else if (active && deadline === null) {
         // A stop control can disappear briefly while the composer replaces it.
