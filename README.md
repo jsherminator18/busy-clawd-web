@@ -17,14 +17,14 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 <sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes. Each response gets one of five computers at random, from a laptop to the giant keyboard he hops on, so any step can happen at any of them.</sub>
 
-> **In development.** There is no release yet, and he has only been tried briefly on the real site. He may not appear in every layout or language.
+> **In development.** He has only been tried briefly on the real site. He may not appear in every layout or language.
 >
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
 ## Install
 
 1. Add a userscript manager to your browser: [Tampermonkey](https://www.tampermonkey.net) or [Violentmonkey](https://violentmonkey.github.io). In Chrome, Tampermonkey may also need **Allow User Scripts** turned on in its extension details.
-2. Open [`busy-clawd-web.user.js`](../../releases/latest/download/busy-clawd-web.user.js) from the latest release and confirm the install. The link works once the first release is out.
+2. Open [`busy-clawd-web.user.js`](../../releases/latest/download/busy-clawd-web.user.js) from the latest release and confirm the install.
 3. Reload [Claude Code](https://claude.ai/code). Open a session, and Clawd stands on the right end of the message box.
 
 If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
@@ -76,10 +76,9 @@ The browser code is in `web/`. It reuses the desktop plugin's motion and drawing
 
 ### Making a release
 
-1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`. Skip this if the current version was never released.
+1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`.
 2. Check the built script and the release notes in `.github/workflows/release.yml` for personal data.
 3. On GitHub, open **Actions**, choose **Release userscript** and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
-4. After the first release, remove the notes in this README that say there is no release yet.
 
 ### Optional live checks
 
