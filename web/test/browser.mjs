@@ -268,11 +268,6 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     await page.locator('#compacting').evaluate(row => row.remove())
   }
   await check('read')
-  // The browser says when the network is gone. The page doesn't.
-  await page.context().setOffline(true)
-  await check('offline')
-  await page.context().setOffline(false)
-  await check('read')
   // A command can be called anything. Its name leaves the list once it is known to be one.
   const names = page.locator('[data-busy-clawd-status] textarea')
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Read the private log' })
@@ -292,16 +287,16 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div role="status" data-secret="Private agent 123" title="Private">Something went wrong with Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 20 · Page parts: 1/1' }).click()
+  await page.getByRole('button', { name: 'Phrases: 17 · Page parts: 1/1' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, parts] = listed.split('\n\n')
   assert.deepEqual(phraseList.split('\n'), ['? | busy | Ran 2 subagents, 1 still running',
-    '? | busy | Something new', '? | busy | Updating todos', 'browser | offline while working', 'browser | said offline', 'browser | said online', 'code | busy | Editing',
+    '? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
     'command | busy | Running a command', 'compact | busy | Compacting session', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
     'working line | # background command running', 'working line | # subagents working, # background command running',
     'working line | # task running', 'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
-  assert.match(missing, /^Script built: \d{4}-\d\d-\d\d \d\d:\d\d UTC\nBrowser says it is online\nPage parts not seen yet: none$/)
+  assert.match(missing, /^Script built: \d{4}-\d\d-\d\d \d\d:\d\d UTC\nPage parts not seen yet: none$/)
   assert.match(parts, /^== failure ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Something went wrong with ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)

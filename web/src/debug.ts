@@ -73,7 +73,7 @@ export function createDebug() {
     })
     lines.sort((a, b) => Number(b.startsWith('?')) - Number(a.startsWith('?')) || a.localeCompare(b))
     const missing = topicNames.filter(topic => !parts.has(topic))
-    lines.push('', `Script built: ${BUILT}`, `Browser says it is ${navigator.onLine ? 'online' : 'offline'}`, `Page parts not seen yet: ${missing.join(', ') || 'none'}`)
+    lines.push('', `Script built: ${BUILT}`, `Page parts not seen yet: ${missing.join(', ') || 'none'}`)
     for (const [topic, found] of parts) lines.push('', `== ${topic} ==`, ...found)
     list.value = lines.join('\n')
   }
@@ -97,17 +97,9 @@ export function createDebug() {
   // Keys pressed in the list are not for the page: Escape would stop Claude.
   root.addEventListener('keydown', event => event.stopPropagation())
   show()
-  const note = (kind: string, text: string) => {
-    const entry = JSON.stringify([kind, text])
-    if (seen.has(entry)) return
-    seen.add(entry)
-    save()
-  }
-  for (const event of ['offline', 'online']) window.addEventListener(event, () => note('browser', `said ${event}`))
 
   return {
     root,
-    note,
     report(state: string) {
       const label = 'Busy Clawd · ' + state
       if (status.textContent !== label) status.textContent = label

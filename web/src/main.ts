@@ -89,11 +89,6 @@ function mount() {
     }
     const { crew, delay: crewDelay } = crewTracker.update(readCrew(), now, readNotice())
     const signals = { ...readSignals(anchor), agents: crew.agents }
-    // The page itself doesn't mention it, and goes on as if Claude can be heard.
-    if (!navigator.onLine) {
-      debug?.note('browser', signals.generating ? 'offline while working' : 'offline while resting')
-      if (signals.generating) signals.step = 'offline'
-    }
     // For when the page doesn't say how it ended.
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
     const { activity, delay } = tracker.update(signals, now)
@@ -132,7 +127,7 @@ function mount() {
     scene.press(event.clientX - left, event.clientY - top)
   }, { capture: true, passive: true, signal })
   motion.addEventListener('change', schedule, { signal })
-  for (const event of ['resize', 'online', 'offline']) window.addEventListener(event, schedule, { signal })
+  window.addEventListener('resize', schedule, { signal })
   window.addEventListener('popstate', resetTurn, { signal })
   window.addEventListener('pageshow', resetTurn, { signal })
   document.addEventListener('visibilitychange', () => document.hidden ? pause() : schedule(), { signal })

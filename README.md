@@ -41,12 +41,11 @@ If your manager doesn't offer to install the script, create a new script in it, 
 - **He turns up in one of nine ways** when you open a session or reload.
 - **A mini Clawd stands beside him for each agent,** up to five if the message box is wide enough. With agents still at work after the response, he stays at his desk to watch them.
 - **A small terminal** stands beside him while a command runs in the background and he isn't at his desk. It shows whether the command failed.
-- **He looks for a signal** when your computer goes offline while Claude is working. The browser only notices when the network itself is gone, not when Claude can't be reached for another reason.
 - **Click him** and he smiles, and waves if his hands are free.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
 - **He never gets in the way:** clicks on him still reach whatever is behind him.
 - **Reduced motion** keeps him still, also when he is clicked.
-- **Only in the [desktop plugin](docs/desktop-plugin.md):** the wardrobe, messages between agents and sessions, and the scene for an agent that fails.
+- **Only in the [desktop plugin](docs/desktop-plugin.md):** the wardrobe, messages between agents and sessions, and the scenes for an agent that fails and a lost connection.
 
 ## Privacy
 

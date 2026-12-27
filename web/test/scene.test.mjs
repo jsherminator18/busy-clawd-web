@@ -34,7 +34,7 @@ test('uses the original scenes and motion modules without the desktop client', (
 test('original scenes produce drawable rectangles across consecutive turns', () => {
   const scene = createScene({ arrives: 0 })
   for (const activity of ['idle', 'working', 'done', 'idle', 'working', 'stopped', 'working',
-    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'offline', 'stopped', 'thinking', 'done', 'spent']) {
+    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'stopped', 'thinking', 'done', 'spent']) {
     const frames = new Set()
     play(scene, activity, 180, parts => {
       for (const [x, y, w, h, color] of parts) {
@@ -60,7 +60,7 @@ test('reduced motion has stable poses with distinct idle and busy frames', () =>
 })
 
 test('every kind of step has its own pose', () => {
-  const poses = ['working', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'offline', 'idle', 'spent'].map(activity => still(activity))
+  const poses = ['working', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'idle', 'spent'].map(activity => still(activity))
   assert.equal(new Set(poses).size, poses.length)
 })
 
