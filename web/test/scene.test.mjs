@@ -7,12 +7,13 @@ const result = await build({
   stdin: {
     contents: `export { createScene } from './scene'
       export { frame } from '../../hooks/scenes'
-      export { ARRIVALS } from '../../hooks/arrivals'`,
+      export { ARRIVALS } from '../../hooks/arrivals'
+      export { IDLES } from '../../hooks/idles'`,
     resolveDir: 'web/src', loader: 'ts',
   },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
 })
-const { createScene: create, frame, ARRIVALS } =
+const { createScene: create, frame, ARRIVALS, IDLES } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 // Always the same computers, so that only the activity makes a difference.
 const createScene = options => create({ random: () => 0, ...options })
@@ -146,6 +147,23 @@ test('passes the time only while someone is watching', t => {
   }
   const [watched, unwatched] = [pictures(true), pictures(false)]
   assert.ok(watched > unwatched, `${watched} and ${unwatched} pictures`)
+})
+
+test('wanders off into the place of the minis only while there is room and nobody is there', t => {
+  // The idles that wander are the last ones, and this has him pick the very last.
+  assert.ok(IDLES.at(-1).at)
+  t.mock.method(Math, 'random', () => 0.999)
+  const reaches = (room, agents) => {
+    const scene = createScene()
+    let left = Infinity
+    for (let i = 0; i < 450; i++) {
+      const parts = scene.frame('idle', i, false, { agents, hasShell: false }, room)
+      if (i > 60) left = Math.min(left, ...parts.filter(([, , , , color]) => color === '#d97757').map(([x]) => x - room * 38))
+    }
+    return left
+  }
+  assert.ok(reaches(5, 0) < -20)
+  assert.ok(reaches(0, 0) >= -5)
 })
 
 test('a mini stands beside him for each agent there is room for', () => {

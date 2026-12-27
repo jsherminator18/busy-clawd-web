@@ -120,7 +120,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         // He would get up after a while, but an answer can take longer.
         if (activity === 'waiting' && live.scene === 'pause') live.since = Math.min(live.since, PAUSE_FOR - 2)
         tickPhase = (tickPhase + 1) % FRAMES_PER_TICK
-        if (tickPhase === 0) tick(live, isWatched())
+        if (tickPhase === 0) tick(live, isWatched(), room)
         move(live, room, false)
         step(live, false)
       }
