@@ -53,7 +53,7 @@ jobs:
 
           **Install or update:** open `busy-clawd-web.user.js` below with a userscript manager, such as Tampermonkey or Violentmonkey, then reload Claude Code on claude.ai.
 
-          Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
+          Fan-made. Not made, endorsed, or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
           NOTES
           printf "\n## What's changed\n%s\n" "$changes" >> notes.md
           if previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_SHA"); then

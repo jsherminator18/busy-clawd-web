@@ -4,14 +4,14 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading and the web each have their own screen</td>
-<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop and leave"><br><b>Has a mini for each subagent</b><br>Up to five, if there is room beside him</td>
-<td align="center" width="33%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>Minds what is still running</b><br>A small terminal shows how a background command went</td>
+<td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Works when Claude does</b><br>Commands, edits, reading, and web searches each have their own screen</td>
+<td align="center" width="33%"><img src="docs/agents.gif" alt="Three mini Clawds with laptops pop up, work, hop, and leave"><br><b>Has a mini for each subagent</b><br>Up to five, if there is room beside him</td>
+<td align="center" width="33%"><img src="docs/background.gif" alt="Clawd hums beside a small terminal, which ends with a green tick"><br><b>Reacts to background commands</b><br>A small terminal shows how each one went</td>
 </tr>
 <tr>
 <td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
 <td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>26 small things to do while he waits, and then a nap</td>
-<td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>Says hello</b><br>Click him or a mini</td>
+<td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles, and waves"><br><b>Says hello</b><br>Click him or a mini</td>
 </tr>
 </table>
 
@@ -23,7 +23,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 <tr>
 <td align="center" width="33%"><img src="docs/thinking.gif" alt="Clawd stands under a thought bubble"><br><b>Claude starts</b><br>He thinks on his feet</td>
 <td align="center" width="33%"><img src="docs/command.gif" alt="Clawd hops from key to key on a giant keyboard in front of a terminal"><br><b>Running a command</b><br>A terminal, also for any step he doesn’t know</td>
-<td align="center" width="33%"><img src="docs/edit.gif" alt="A red line of code is swapped for a green one"><br><b>Editing a file</b><br>Red line out, green line in</td>
+<td align="center" width="33%"><img src="docs/edit.gif" alt="A red line of code is swapped for a green one"><br><b>Editing a file</b><br>He tidies up a line of code</td>
 </tr>
 <tr>
 <td align="center"><img src="docs/read.gif" alt="A highlighted line moves down a page"><br><b>Reading or searching</b><br>A highlighted line</td>
@@ -32,7 +32,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 </tr>
 <tr>
 <td align="center"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>Writing a message</b><br>A page filling up, also when there is no step to show</td>
-<td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks and smiles"><br><b>Finished</b><br>Two small hops</td>
+<td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks, and smiles"><br><b>Finished</b><br>Two small hops</td>
 <td align="center"><img src="docs/nightcap.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa</td>
 </tr>
 </table>
@@ -45,7 +45,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 ![24 of the idles, each with its name](docs/idles.gif)
 
-![Clawd puts on a fedora, one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
+![Clawd puts on a fedora, one white glove, and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
 
 ![Clawd trips over nothing, falls flat on his face, gets up, looks round to see who saw, and whistles his way home](docs/trip.gif)
 
@@ -53,11 +53,11 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 </details>
 
-<sub>The pictures come from the desktop plugin and are enlarged. The userscript draws the same scenes.</sub>
+<sub>The pictures come from the desktop plugin and are enlarged. The userscript draws the same scenes. His screens are just for show, so you won't see your own work on them.</sub>
 
 > Claude.ai can change at any time, and he may miss things until the script catches up. Step labels are only recognised in English.
 >
-> Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
+> Fan-made. Not made, endorsed, or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
 ## Install
 
@@ -106,7 +106,7 @@ To pick a scene, he looks at:
 
 - the page's structure, such as where the message box is and whether a stop button is showing
 - the short labels of the steps that are running, such as "Running a command", which Claude may have worded
-- the words beside the timer, such as "1.5K tokens", "Thinking" and "2 subagents working"
+- the words beside the timer, such as "1.5K tokens", "Thinking", and "2 subagents working"
 - whether Claude is waiting for your answer, how a response ended, and how a background command ended
 - the percentage on the usage button
 - clicks on himself and on the stop button, and the Escape key
@@ -134,27 +134,27 @@ The browser code is in `web/`. It reuses the desktop plugin's motion and drawing
 
 The build also writes `dist/busy-clawd-web-debug.user.js`. It isn't part of the releases and doesn't update itself. Your manager treats it and the normal script as the same one, so installing either replaces the other.
 
-**If he doesn't appear,** its badge at the bottom right says why, such as `no unique composer`, `no room` or `not in a session`.
+**If he doesn't appear,** its badge at the bottom right says why, such as `no unique composer`, `no room`, or `not in a session`.
 
 **To help him learn more,** work as usual and then click **Phrases** on the badge. The list has:
 
-- the step labels, states and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`
+- the step labels, states, and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`
 - the parts of the page he can't act out yet: failed responses or agents, and requests for permission. The button shows how many of the two it has. Only their markup and common interface words are kept. Everything else is masked with `…`, and numbers with `#`
 
-It leaves out messages, replies and the labels of finished steps, and drops what Claude calls a command once it knows it is one. Claude may have worded some of the other labels, so **read the list before sharing it**. It stays in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
+It leaves out messages, replies, and the labels of finished steps, and drops what Claude calls a command once it knows it is one. Claude may have worded some of the other labels, so **read the list before sharing it**. It stays in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
 
 ### Making a release
 
 1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`). Add a section for it to [CHANGELOG.md](CHANGELOG.md), or ask Claude to sum up the changes there. Read it, then commit and push to `main`.
 2. Check the built script (the release also names this repository, as the place to look for new versions), the new section in `CHANGELOG.md` and the text for the release notes in `.github/workflows/release.yml` for personal data.
-3. On GitHub, open **Actions**, choose **Release userscript** and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
+3. On GitHub, open **Actions**, choose **Release userscript**, and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
 
 ### Optional live checks
 
 The automated tests use synthetic pages, so these help when Claude.ai changes or he doesn't appear. Use Chromium with Tampermonkey or Firefox with Violentmonkey, and keep CSP enabled.
 
-- Check new and existing Claude Code sessions, and that he hides in regular chats and before a new session starts. Reload, navigate, resize, change zoom and switch themes. Confirm one Clawd and no blocked controls.
-- Use synthetic input. Check idle, generation, cancellation, retry and normal completion, and that he hops only after the last. Confirm that a short control replacement does not flicker.
+- Check new and existing Claude Code sessions, and that he hides in regular chats and before a new session starts. Reload, navigate, resize, change zoom, and switch themes. Confirm one Clawd and no blocked controls.
+- Use synthetic input. Check idle, generation, cancellation, retry, and normal completion, and that he hops only after the last. Confirm that a short control replacement does not flicker.
 - Have Claude ask a question, and scroll up while agents are at work. Check that he waits at his desk, and that the minis stay.
 - Switch tabs while generating. Check for a smooth return, then enable reduced motion and verify a static pose.
 - If the script never starts, compare a temporary local copy with `@grant none` against the default header with the grant line omitted. Restore the default afterward. Never disable browser protections.

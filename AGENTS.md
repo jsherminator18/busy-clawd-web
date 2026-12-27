@@ -2,13 +2,13 @@
 
 ## Before repository work
 
-Fetch the target branch from GitHub, check it out, fast-forward only, and verify HEAD against the live GitHub branch. Preserve local work. Stop and report any sync or verification failure. Read the synchronized AGENTS.md before edits, checks or development documentation. Repeat after resuming or changing branches.
+Fetch the target branch from GitHub, check it out, fast-forward only, and verify HEAD against the live GitHub branch. Preserve local work. Stop and report any sync or verification failure. Read the synchronized AGENTS.md before edits, checks, or development documentation. Repeat after resuming or changing branches.
 
 ## Privacy
 
-Keep personal data, chat content and links to AI chats or sessions out of commits, files and releases. The account’s handle and GitHub no-reply address are public and fine to use. The commit hook catches the obvious cases, so also read the staged diff before committing.
+Keep personal data, chat content, and links to AI chats or sessions out of commits, files, and releases. The account’s handle and GitHub no-reply address are public and fine to use. The commit hook catches the obvious cases, so also read the staged diff before committing.
 
-Leave other people’s commits, names and license notices as they are. Credit Claude’s help with its standard `Co-Authored-By` trailer on commits and "Generated with" line on pull requests. Never rewrite published history without explicit authorization.
+Leave other people’s commits, names, and license notices as they are. Credit Claude’s help with its standard `Co-Authored-By` trailer on commits and "Generated with" line on pull requests. Never rewrite published history without explicit authorization.
 
 For each new checkout, configure the account identity and checks before committing. Commits carry the account’s handle as their name and are not signed, because GitHub marks signatures from keys it doesn’t know as unverified.
 
