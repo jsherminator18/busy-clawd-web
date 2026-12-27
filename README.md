@@ -29,7 +29,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
 
-**To update him,** open the link again. From the first version after 0.2.0, your manager also looks for new versions by itself, unless you turned that off. **To remove him,** delete the script in your manager.
+**To update him,** open the link again. From version 0.3.0 on, your manager also looks for new versions by itself, unless you turned that off. **To remove him,** delete the script in your manager.
 
 ## Good to know
 
