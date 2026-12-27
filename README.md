@@ -18,21 +18,13 @@ A small Clawd who stands above the message box on [Claude.ai](https://claude.ai)
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 24 and a userscript manager, such as Tampermonkey or Violentmonkey.
-
-1. Build the script from the root of this repository:
-
-   ```sh
-   npm ci
-   npm run build
-   ```
-
-2. Add `dist/busy-clawd-web.user.js` to your userscript manager.
+1. Add a userscript manager to your browser: [Tampermonkey](https://www.tampermonkey.net) or [Violentmonkey](https://violentmonkey.github.io). In Chrome, Tampermonkey may also need **Allow User Scripts** turned on in its extension details.
+2. Open [`busy-clawd-web.user.js`](../../releases/latest/download/busy-clawd-web.user.js) from the latest release and confirm the install. The link works once the first release is out.
 3. Reload Claude.ai. Clawd stands above the right end of the message box.
 
-**To update him,** pull the latest code, build again and replace the script in your manager. **To remove him,** delete the script there.
+If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
 
-**If he doesn't appear,** install `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer` or `no room`. Both builds share one identity, so use one at a time.
+**To update him,** open the link again. **To remove him,** delete the script in your manager.
 
 ## Good to know
 
@@ -49,6 +41,15 @@ He looks at the page's structure, such as where the message box is and whether a
 
 ## Development
 
+You need [Node.js](https://nodejs.org) 24. To build the script yourself, run this from the root of the repository, then add `dist/busy-clawd-web.user.js` to your userscript manager:
+
+```sh
+npm ci
+npm run build
+```
+
+**If he doesn't appear,** use `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer` or `no room`. Both builds share one identity, so use one at a time.
+
 | Command | What it does |
 |---|---|
 | `npm run build` | checks types and writes both scripts to `dist/` |
@@ -57,14 +58,14 @@ He looks at the page's structure, such as where the message box is and whether a
 
 The browser test looks for Chromium at `/usr/bin/chromium`. Set `CHROMIUM_PATH` to use another one. It never contacts Claude.ai.
 
-The browser code is in `web/`. It reuses the desktop plugin's motion and drawing code from `hooks/`, so a change there can affect both. See [plan.md](plan.md) for what is left to do and [AGENTS.md](AGENTS.md) for the rules on commits, reviews and releases.
+The browser code is in `web/`. It reuses the desktop plugin's motion and drawing code from `hooks/`, so a change there can affect both. See [AGENTS.md](AGENTS.md) for the rules on commits and releases.
 
 ### Making a release
 
 1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`. Skip this if the current version was never released.
 2. Check the built script and the release notes in `.github/workflows/release.yml` for personal data.
 3. On GitHub, open **Actions**, choose **Release userscript** and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
-4. After the first release, update the notice at the top of this README and point the install steps at the Releases page.
+4. After the first release, remove the notes in this README that say there is no release yet.
 
 ### Optional live checks
 
