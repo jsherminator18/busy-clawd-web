@@ -1,6 +1,7 @@
 import { FRAME_MS } from '../../hooks/motion'
 import { createTracker } from './activity'
 import { findComposer, isSession, observedAttributes, readSignals } from './claude'
+import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
@@ -12,26 +13,9 @@ if (location.origin === 'https://claude.ai' && window.top === window &&
   mount()
 }
 
-function makeBadge() {
-  const badge = document.createElement('div')
-  badge.dataset.busyClawdStatus = ''
-  Object.assign(badge.style, {
-    position: 'fixed', bottom: '12px', right: '12px', zIndex: '2147483647',
-    background: '#20242c', color: '#fff', border: '1px solid #ef996d',
-    padding: '6px 10px', borderRadius: '8px', font: '13px/18px system-ui',
-    pointerEvents: 'none',
-  })
-  return badge
-}
-
 function mount() {
-  const badge = DIAGNOSTICS ? makeBadge() : null
-  function report(state: string) {
-    if (!badge) return
-    const label = 'Busy Clawd · ' + state
-    if (badge.textContent !== label) badge.textContent = label
-    if (!badge.isConnected) document.body.append(badge)
-  }
+  const debug = DIAGNOSTICS ? createDebug() : null
+  const report = (state: string) => debug?.report(state)
   report('started')
   const canvas = document.createElement('canvas')
   canvas.dataset.busyClawd = ''
@@ -46,7 +30,10 @@ function mount() {
   let frame = 0
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
-    if (records.some(record => record.target !== canvas && record.target !== badge)) schedule()
+    if (!records.some(({ target }) => target !== canvas && !debug?.root.contains(target))) return
+    // Steps also come and go while the tab is in the background, where nothing is drawn.
+    if (isSession()) debug?.collect()
+    schedule()
   })
 
   function schedule() {
@@ -112,7 +99,7 @@ function mount() {
     listeners.abort()
     mutations.disconnect()
     resize.disconnect()
-    badge?.remove()
+    debug?.root.remove()
     canvas.remove()
   }, { signal })
   schedule()

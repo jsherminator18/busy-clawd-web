@@ -60,10 +60,10 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   assert.ok(await page.locator('.ProseMirror').evaluate(e => e === document.activeElement))
   await check('idle')
   const idle = await marker.evaluate(c => c.toDataURL())
-  await label(page.locator('button'), 'Stop response')
+  await label(page.locator('main button'), 'Stop response')
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, idle)
   await check('working')
-  await page.locator('button').evaluate(b => b.removeAttribute('aria-label'))
+  await page.locator('main button').evaluate(b => b.removeAttribute('aria-label'))
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, idle)
   await page.locator('main').evaluate(m => { m.style.marginTop = '100px' })
   await aligned('fieldset')
@@ -117,7 +117,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     await place(html)
     await check('working')
     const before = await top()
-    await label(page.locator('button'), 'Voice')
+    await label(page.locator('main button'), 'Voice')
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 60)))
     await check('working') // A brief gap is not the end of a turn.
     await check('idle')
@@ -127,7 +127,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   for (const [html, gap] of [[`<div>${input}<section><textarea></textarea>${stop}</section></div>`, '0px'],
     [`<div>${input}${stop}</div>`, '200px']]) {
     await place(html)
-    await page.locator('button').evaluate((b, margin) => { b.style.marginTop = margin }, gap)
+    await page.locator('main button').evaluate((b, margin) => { b.style.marginTop = margin }, gap)
     await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300)))
     await check('idle')
   }
@@ -156,12 +156,12 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   })
   await aligned('[data-cds="ChatComposer"]')
   await check('idle')
-  await label(page.locator('button'), 'Stop response')
+  await label(page.locator('main button'), 'Stop response')
   await check('working')
-  await label(page.locator('button'), 'Send')
+  await label(page.locator('main button'), 'Send')
   await check('idle')
   // The short label only counts in Claude Code, and only on a usable, visible control.
-  const button = page.locator('button')
+  const button = page.locator('main button')
   await label(button, 'Stop')
   await check('working')
   for (const [key, value] of [['disabled', ''], ['aria-disabled', 'true'], ['hidden', '']]) {
@@ -187,6 +187,19 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     await step.locator('span').evaluate((s, value) => { s.dataset.morphKey = 'busy|' + value }, text)
     await check(state)
   }
+  // The diagnostic build lists what it saw, the unknown labels first, without any finished label.
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'done|Private summary' })
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
+    '<p>Private message</p><div data-testid="response-status-announcer">Claude is responding</div>'))
+  const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
+  await page.getByRole('button', { name: 'Phrases: 6' }).click()
+  assert.deepEqual((await phrases.inputValue()).split('\n'), ['? | busy | Something new', 'code | busy | Editing',
+    'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude is responding'])
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await page.getByRole('button', { name: /^Phrases/ }).click()
+  await phrases.waitFor({ state: 'hidden' })
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Reading' })
+  await check('read')
   await step.evaluate(s => { s.dataset.state = 'done' })
   await check('working')
   await step.evaluate(s => { s.dataset.state = 'busy' })
@@ -237,7 +250,7 @@ test('default build animates, respects reduced motion and cleans up', async t =>
   await canvasLocator.waitFor({ state: 'visible' })
   assert.equal(await canvasLocator.count(), 1)
   assert.equal(await page.locator('[data-busy-clawd-status]').count(), 0)
-  await label(page.locator('button'), 'Stop response')
+  await label(page.locator('main button'), 'Stop response')
   const pixels = () => canvasLocator.evaluate(c => c.toDataURL())
   await page.waitForFunction(() => document.querySelector('canvas').width === 192)
   const initial = await pixels()

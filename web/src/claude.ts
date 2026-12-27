@@ -79,13 +79,34 @@ function areaWithStop(input: HTMLElement, stop: string): HTMLElement {
   return input
 }
 
+/** The scene for a step's label, if he knows it. */
+export const stepFor = (label: string): Step | undefined => steps.find(([pattern]) => pattern.test(label))?.[1]
+
 /** The newest step, while it is running and its label is one he knows. */
 function readStep(): Step | undefined {
   const row = [...document.querySelectorAll(stepRow)].at(-1)
   if (row?.getAttribute('data-state') !== 'busy') return undefined
   const key = row.querySelector(`[data-morph-key^="${busyLabel}"]`)?.getAttribute('data-morph-key')
   const label = key?.slice(busyLabel.length).trim() ?? ''
-  return steps.find(([pattern]) => pattern.test(label))?.[1]
+  return stepFor(label)
+}
+
+/**
+ * For the diagnostic build: the state of every step, with its label unless it is done. A finished label sums up the
+ * work, which says more about the project than about the step. The page's own status line counts only in its plain form.
+ */
+export function readStates(): string[][] {
+  const states: string[][] = []
+  for (const element of document.querySelectorAll('[data-cds="TurnStatus"] [data-morph-key]')) {
+    const key = element.getAttribute('data-morph-key') ?? ''
+    const split = key.indexOf('|')
+    const state = key.slice(0, split)
+    const label = key.slice(split + 1).trim()
+    if (split > 0 && label) states.push(state === 'done' ? ['state', state] : ['step', state, label])
+  }
+  const status = document.querySelector('[data-testid="response-status-announcer"]')?.textContent?.trim() ?? ''
+  if (/^Claude [a-z ]{1,40}$/.test(status)) states.push(['status', status])
+  return states
 }
 
 export function readSignals(anchor: HTMLElement): Signals {
