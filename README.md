@@ -24,10 +24,14 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 ## Install
 
 1. Add a userscript manager to your browser: [Tampermonkey](https://www.tampermonkey.net) or [Violentmonkey](https://violentmonkey.github.io). In Chrome, Tampermonkey may also need **Allow User Scripts** turned on in its extension details.
-2. Open [`busy-clawd-web.user.js`](../../releases/latest/download/busy-clawd-web.user.js) from the latest release and confirm the install.
-3. Reload [Claude Code](https://claude.ai/code). Open a session, and Clawd stands on the right end of the message box.
+2. Right-click [this link to the script](../../releases/latest/download/busy-clawd-web.user.js) and copy its address. There is no need to download the file.
+3. Give the address to your manager:
+   - **Tampermonkey:** open the **Dashboard**, then **Utilities**. Paste the address under **Import from URL** and choose **Install**.
+   - **Violentmonkey:** open the dashboard, choose **+**, then **Install from URL**, and paste the address.
+4. Confirm the install on the page that opens.
+5. Reload [Claude Code](https://claude.ai/code) and open a session. Clawd stands on the right end of the message box.
 
-If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
+In some browsers, just opening the link brings up the install page too.
 
 **To update him,** do nothing: your manager looks for new versions by itself, unless you turned that off.
 
