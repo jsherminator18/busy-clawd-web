@@ -31,7 +31,7 @@ export const mask = (text: string): string => text
 // What people and Claude write, and the lists of their work.
 const contentSelector = 'aside, h1, h2, h3, pre, code, textarea, input, script, style, svg, canvas, .cm-editor, ' +
   '[data-cds="Prose"], [data-cds="UserMessage"], [data-testid="user-message"], [data-cds="MessageActions"], ' +
-  '[data-cds="ChatComposerEditor"], [data-testid="side_pane"], button[aria-label^="Run in background" i], [data-composer-placeholder], [data-perf-region="header"], [data-busy-clawd-status]'
+  '[data-cds="ChatComposerEditor"], [data-testid="side_pane"], [data-perf-region="side_pane"], [data-cds="side_pane"], button[aria-label^="Run in background" i], [data-composer-placeholder], [data-perf-region="header"], [data-busy-clawd-status]'
 const container = '[data-cds="TurnStatus"], [data-cds="ChatComposerNotices"], [role="alert"], [role="dialog"]'
 // The values of these come from the page's code.
 const codeValues = /^(role|data-cds|data-state|data-testid|data-perf-region|data-turn-working|data-busy|aria-(hidden|live|busy|expanded))$/

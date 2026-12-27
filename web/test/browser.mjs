@@ -22,7 +22,10 @@ async function fixture(t, file) {
     body: '<!doctype html><main></main>',
   }))
   await page.goto('https://claude.ai/code')
-  await page.evaluate(() => history.pushState({}, '', '/code/session_example'))
+  await page.evaluate(() => {
+    history.pushState({}, '', '/code/session_example')
+    sessionStorage.setItem('busy-clawd-wanted-parts', JSON.stringify([JSON.stringify(['no longer wanted', 'in page: <i></i>'])]))
+  })
   const session = await page.context().newCDPSession(page)
   const { frameTree } = await session.send('Page.getFrameTree')
   const { executionContextId } = await session.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id })
@@ -266,6 +269,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'done|Private summary' })
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
     '<div data-cds="Prose">Private agent message</div>' +
+    '<div data-perf-region="side_pane"><p>Connecting to session…</p></div>' +
     '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.

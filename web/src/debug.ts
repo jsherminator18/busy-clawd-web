@@ -3,7 +3,7 @@ import { isSession, readCommandNames, readStates, stepFor } from './claude'
 
 // Only the diagnostic build includes this file.
 const storageKey = 'busy-clawd-phrases'
-const partsKey = 'busy-clawd-unseen-parts'
+const partsKey = 'busy-clawd-wanted-parts'
 const captureEvery = 500
 const maxEntries = 400
 
@@ -27,7 +27,8 @@ export function createDebug() {
   const parts = new Map<string, string[]>()
   for (const entry of load(partsKey)) {
     const [topic, part] = JSON.parse(entry) as [string, string]
-    parts.set(topic, [...parts.get(topic) ?? [], part])
+    // An earlier version may have looked for something else.
+    if (topicNames.includes(topic)) parts.set(topic, [...parts.get(topic) ?? [], part])
   }
   let captureTimer = 0
   const root = document.createElement('div')
