@@ -14,13 +14,14 @@ When Claude helped with a commit or pull request, credit it with its standard at
 
 Review the staged diff, filenames, metadata and artifacts manually before committing or publishing. Automated checks cannot identify all personal data. Report suspected leaks without repeating them. Preserve required license notices. Escalate any conflicts before release. Never rewrite published history without explicit authorization.
 
-For each new checkout, configure the account identity and checks before committing. Commits carry the account’s handle as their name. Set GITHUB_NOREPLY to the account’s GitHub no-reply address privately in the shell.
+For each new checkout, configure the account identity and checks before committing. Commits carry the account’s handle as their name and are not signed, because GitHub marks signatures from keys it doesn’t know as unverified. Set GITHUB_NOREPLY to the account’s GitHub no-reply address privately in the shell.
 
 ```sh
 git config --local user.email "${GITHUB_NOREPLY:?Set the GitHub no-reply address first}"
 handle=${GITHUB_NOREPLY#*+}
 git config --local user.name "${handle%@*}"
 git config --local core.hooksPath .githooks
+git config --local commit.gpgsign false
 ```
 
 ## Before pushing to main or releasing
