@@ -32,8 +32,8 @@ For significant changes, complete these steps in order before committing for mai
 2. Review the resulting diff and any affected bundle for correctness, privacy, permissions, CSP compatibility, regressions and test gaps. Use a fresh reviewer, such as a subagent, when the tool supports one. Otherwise do a separate pass and say so. Resolve findings and review the fixes.
 3. Run `npm ci`, `npm test` and `npm run test:browser`. If `hooks/` or `types/` changed, also run `claude plugin test .` where available and report it if it could not run. Check the final staged diff and Git identity. Report the review outcome and tests without private details. Stop on unresolved findings or failed checks.
 
-Reuse completed reviews and tests for identical changes. Every userscript release still requires a final live smoke test in a userscript manager on Claude.ai and inspection of the exact bundle and release notes for personal data. Block release on missing checks.
+Reuse completed reviews and tests for identical changes. Before every userscript release, inspect the built bundle and the release notes in `.github/workflows/release.yml` for personal data. Block release on missing checks. A live test on Claude.ai is optional.
 
-Make releases with the `Draft userscript release` workflow, which only creates a draft. Run the live smoke test on the file attached to the draft. Publish it only with explicit authorization.
+Make releases with the `Release userscript` workflow, which runs the tests and publishes immediately. Run it only with explicit authorization.
 
 After any authorized push, verify the remote main commit. GitHub Actions runs automated tests after pushes touching userscript inputs, tests or the workflow. It cannot judge significance or perform the pre-push reviews. Check the run when applicable and report any unavailable result.

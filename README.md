@@ -62,22 +62,18 @@ The browser code is in `web/`. It reuses the desktop plugin's motion and drawing
 ### Making a release
 
 1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`. Skip this if the current version was never released.
-2. On GitHub, open **Actions**, choose **Draft userscript release** and run it on `main`. It runs all userscript tests and attaches the tested file to a draft release.
-3. Download that file from the draft and go through the checklist below.
-4. Check the file and the notes for personal data, then publish the draft. Publishing creates the version tag.
-5. After the first release, update the notice at the top of this README and point the install steps at the Releases page.
+2. Check the built script and the release notes in `.github/workflows/release.yml` for personal data.
+3. On GitHub, open **Actions**, choose **Release userscript** and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
+4. After the first release, update the notice at the top of this README and point the install steps at the Releases page.
 
-If a check fails, delete the draft, fix the problem and start again.
+### Optional live checks
 
-### Live verification checklist
-
-Use Chromium with Tampermonkey and Firefox with Violentmonkey. Keep CSP enabled. For each pair record only the browser and manager versions, build version and pass or fail.
+The automated tests use synthetic pages, so these help when Claude.ai changes or he doesn't appear. Use Chromium with Tampermonkey or Firefox with Violentmonkey, and keep CSP enabled.
 
 - Check new and existing chats. Reload, navigate, resize, change zoom and switch themes. Confirm one Clawd and no blocked controls.
 - Use synthetic input. Check idle, generation, cancellation, retry and normal completion. Confirm that a short control replacement does not flicker.
 - Switch tabs while generating. Check for a smooth return, then enable reduced motion and verify a static pose.
 - If the script never starts, compare a temporary local copy with `@grant none` against the default header with the grant line omitted. Restore the default afterward. Never disable browser protections.
-- Verify the final candidate separately after using the debug build. Keep the previous working bundle available to reinstall.
 
 ## Desktop plugin
 

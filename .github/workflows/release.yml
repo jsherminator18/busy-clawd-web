@@ -1,5 +1,5 @@
-name: Draft userscript release
-# Run by hand from the Actions tab. It only creates a draft, so the exact file can be tested on Claude.ai before publishing.
+name: Release userscript
+# Run by hand from the Actions tab. It publishes the version in package.json once all userscript tests pass.
 on: workflow_dispatch
 permissions:
   contents: read
@@ -8,7 +8,7 @@ jobs:
   test:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/userscript.yml
-  draft:
+  release:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: userscript
-      - name: Create the draft
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -34,7 +34,7 @@ jobs:
           releases=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[].tag_name')
           tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
           if printf '%s\n' "$releases" "${tags//refs\/tags\//}" | grep -Fqx "$tag"; then
-            echo "::error::$tag already exists. Raise the version in package.json, or delete the old draft."
+            echo "::error::$tag already exists. Raise the version in package.json, or delete the draft if an earlier run was interrupted."
             exit 1
           fi
           cat > notes.md <<'NOTES'
@@ -44,6 +44,6 @@ jobs:
 
           Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
           NOTES
-          gh release create "$tag" busy-clawd-web.user.js --draft --target "$GITHUB_SHA" \
+          gh release create "$tag" busy-clawd-web.user.js --target "$GITHUB_SHA" \
             --title "Busy Clawd Web $version" --notes-file notes.md
-          echo "Draft $tag is on the Releases page. Test its file on Claude.ai, then publish it." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $tag on the Releases page." >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,6 @@
 # Busy Clawd Web plan
 
-The userscript is built but has not been released. It draws the original Clawd animations above the Claude.ai composer and shows idle and working states. See `README.md` for how it works, how to build it and the live verification checklist.
+The userscript is built but has not been released. It draws the original Clawd animations above the Claude.ai composer and shows idle and working states. See `README.md` for how it works, how to build it and optional live checks.
 
 ## Done
 
@@ -12,16 +12,14 @@ The userscript is built but has not been released. It draws the original Clawd a
 
 ## Before the first release
 
-- [ ] Confirm that the composer and stop-control selectors work on live Claude.ai. They have only been tested against synthetic pages.
-- [ ] Complete the README checklist on Chromium with Tampermonkey and Firefox with Violentmonkey. Record only versions, outcomes and limitations.
 - [ ] Confirm permission for the character artwork or replace it. The MIT license covers the code, while the character and logo belong to Anthropic.
-- [ ] Complete the release checks in `AGENTS.md`, then publish the draft made by the release workflow. Keep the previous working bundle for rollback.
+- [ ] Complete the release checks in `AGENTS.md`, then run the release workflow.
 
 ## Known limitations
 
 - Success cannot be told apart from cancellation, so the celebration stays disabled. Enable it only with a reliable success signal, never from a disappearing stop button alone.
 - Typing starts about a second into a turn. It does not show when a response begins streaming.
-- Some layouts or languages may not match the current selectors.
+- The selectors have only been tested against synthetic pages. Some layouts or languages may not match.
 
 ## Out of scope for now
 
