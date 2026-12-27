@@ -107,7 +107,7 @@ function mount() {
       if (!seen) crewTracker = createCrew()
       if (!read.generating) tracker = createTracker()
     }
-    const { crew, delay: crewDelay } = crewTracker.update(seen, now, readNotice(), !seen && isScrolledAway())
+    const { crew, delay: crewDelay } = crewTracker.update(seen, now, readNotice(), !seen && (read.step === 'waiting' || isScrolledAway()))
     const signals = { ...read, agents: crew.agents }
     // For when the page doesn't say how it ended.
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'

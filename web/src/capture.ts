@@ -5,7 +5,6 @@ const topics: Readonly<Record<string, RegExp>> = {
   failure: /\b(errors?|overloaded|limit reached|went wrong|response failed|((sub-?)?agents?|tasks?) (failed|stopped|cancell?ed|killed|interrupted))\b/i,
   // The page words these. They can be on a button, or say what Claude is waiting for.
   permission: /^((always )?allow( (once|always|for (this|the) [a-z]+|all [a-z]+))?|deny|don['’]t allow|reject|decline)$|\b(needs?|waiting for|requests?|asking for) (your )?(permission|approval)\b/i,
-  question: /^(skip( questions?)?|submit( answers?)?|other|something else|type something( else)?\.?|chat about this)$|\b(needs?|waiting for) your (input|answers?|response|reply)\b|^claude (has|asked|is asking) (you )?(an? |\d+ )?questions?\b/i,
 }
 export const topicNames: readonly string[] = Object.keys(topics)
 

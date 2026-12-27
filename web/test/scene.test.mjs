@@ -34,7 +34,7 @@ test('uses the original scenes and motion modules without the desktop client', (
 test('original scenes produce drawable rectangles across consecutive turns', () => {
   const scene = createScene({ arrives: 0 })
   for (const activity of ['idle', 'working', 'done', 'idle', 'working', 'stopped', 'working',
-    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'stopped', 'thinking', 'done', 'spent']) {
+    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'waiting', 'stopped', 'thinking', 'done', 'spent']) {
     const frames = new Set()
     play(scene, activity, 180, parts => {
       for (const [x, y, w, h, color] of parts) {
@@ -199,4 +199,19 @@ test('the small terminal shows whether the command failed', () => {
     return JSON.stringify(parts.filter(([x]) => x >= 48))
   }
   assert.notEqual(end('failed'), end())
+})
+
+test('sits at his desk for as long as Claude waits for an answer, and goes on at the same one', () => {
+  const furniture = '#7f958a'
+  const desk = json => JSON.stringify(JSON.parse(json).filter(([, , , , color]) => color === furniture))
+  const scene = createScene()
+  const before = desk(play(scene, 'command', 90))
+  assert.notEqual(before, '[]')
+  // Much longer than the half minute he stays after being stopped.
+  let left = false
+  play(scene, 'waiting', 3000, parts => { left ||= desk(JSON.stringify(parts)) === '[]' })
+  assert.equal(left, false)
+  assert.equal(desk(play(scene, 'command', 90)), before)
+  // He also sits down for it if he was still on his feet.
+  assert.notEqual(desk(play(createScene(), 'waiting', 90)), '[]')
 })

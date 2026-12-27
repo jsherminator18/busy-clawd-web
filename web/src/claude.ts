@@ -23,6 +23,7 @@ const busyLabel = 'busy|'
 const steps: readonly (readonly [RegExp, Step])[] = [
   [/^thinking\b/i, 'thinking'],
   [/^compacting\b/i, 'compact'],
+  [/^needs your input$/i, 'waiting'],
   // Only the page's own words: Claude can call a command anything, such as "Running the agent tests".
   [/^(running|starting|launching|waiting for) (an? |\d+ )?((sub-?)?agents?|workflows?)(?=$|[,:])/i, 'team'],
   [/^(brows(e|ing)|fetch|fetching)\b|^(search|open|read)(ing)?\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
@@ -148,6 +149,13 @@ const isCompacting = (): boolean =>
   stepFor(document.querySelector(`${workingLine} [data-state="busy"] [data-morph-key^="${busyLabel}"]`)
     ?.getAttribute('data-morph-key')?.slice(busyLabel.length) ?? '') === 'compact'
 
+/**
+ * While Claude waits for an answer, the working line is blocked. With an earlier part of the transcript in view, a button
+ * says so instead.
+ */
+const isWaiting = (): boolean =>
+  !!document.querySelector(`${workingLine} [data-state="blocked"], button[aria-label^="Needs your input" i]`)
+
 const countOf = (text: string, pattern: RegExp): number => {
   const found = pattern.exec(text)
   return found ? Number.parseInt(found[1] ?? '', 10) || 1 : 0
@@ -224,6 +232,7 @@ export function readSignals(anchor: HTMLElement): Signals {
 
   const spent = isSpent()
   if (controls.length > 1) return { generating: false, spent, reset: true }
+  if (codeComposer && isWaiting()) return { generating: true, step: 'waiting' }
   if (codeComposer && isCompacting()) return { generating: true, step: 'compact' }
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
   if (!controls.length && !(codeComposer &&

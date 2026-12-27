@@ -283,6 +283,19 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
   await check('read')
+  // While Claude waits for an answer the line only says that, whatever its words. Whoever was at work stays.
+  await rewrite(1, '2 subagents working')
+  await check('read + 2 agents')
+  await line.evaluate(l => l.insertAdjacentHTML('beforeend', '<div id="blocked" data-cds="TurnStatus" data-state="blocked"></div>'))
+  await rewrite(1, 'Thinking')
+  await check('waiting + 2 agents')
+  await label(button, 'Send')
+  await page.waitForTimeout(5300)
+  await check('waiting + 2 agents')
+  await page.locator('#blocked').evaluate(row => row.remove())
+  await label(button, 'Stop')
+  await check('read')
+  await status.filter({ hasNotText: 'agents' }).waitFor({ timeout: 8000 })
   // Compacting is in the working line rather than in a step, whether or not there is a stop button.
   for (const name of ['Send', 'Stop']) {
     await label(button, name)
@@ -316,11 +329,10 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div data-perf-region="side_pane"><p>Connecting to session…</p></div>' +
     '<div role="status" data-secret="Private agent 123" title="Private">Something went wrong with Private-notes.txt, 12% done</div>' +
     '<div data-cds="TurnStatus" data-state="busy"><span data-morph-key="busy|">Asking for permission from Private</span></div>' +
-    '<section data-form><p>Delete the private notes?</p><button>Allow once</button><button>Deny</button></section>' +
-    '<section data-form><p>Which private color?</p><label>Private blue</label><button>Skip</button></section>'))
+    '<section data-form><p>Delete the private notes?</p><button>Allow once</button><button>Deny</button></section>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 17 · Page parts: 3/3' }).click()
+  await page.getByRole('button', { name: 'Phrases: 18 · Page parts: 2/2' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, ...found] = listed.split('\n\n')
   const parts = found.join('\n\n')
@@ -328,13 +340,12 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
     'command | busy | Running a command', 'compact | busy | Compacting session', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
-    'working line | # background command running', 'working line | # subagents working, # background command running',
+    'working line | # background command running', 'working line | # subagents working', 'working line | # subagents working, # background command running',
     'working line | # task running', 'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
   assert.match(missing, /^Script built: \d{4}-\d\d-\d\d \d\d:\d\d UTC\nPage parts not seen yet: none$/)
   assert.match(parts, /^== failure ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Something went wrong with ….…, #% done</div>'), parts)
   assert.match(parts, /== permission ==\nin page: .*<button>Allow once<\/button><button>Deny<\/button>/)
-  assert.match(parts, /== question ==\nin page: .*<label>…<\/label><button>Skip<\/button>/)
   assert.doesNotMatch(listed, /private|notes/i)
   await page.locator('[data-form]').evaluateAll(forms => forms.forEach(form => form.remove()))
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend', '<div id="failed" data-cds="TurnStatus" data-state="failed">' +

@@ -1,6 +1,6 @@
 import type { Doing, OwnWork } from '../../types'
 import { greet, press, step, typing } from '../../hooks/clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, move, stillOf, tick, timeOf } from '../../hooks/motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, move, PAUSE_FOR, stillOf, tick, timeOf } from '../../hooks/motion'
 import type { Live } from '../../hooks/motion'
 import { COMPUTERS, frame, JUMP, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
 import type { Part } from '../../hooks/scenes'
@@ -48,6 +48,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       case 'idle': return 'idle'
       case 'spent': return 'spent'
       case 'compact': return 'compact'
+      case 'waiting': return 'pause'
       // Without motion there are no hops, and nothing to say when he may leave his desk.
       case 'done': return still ? 'idle' : 'done'
       case 'stopped': return isAtDesk && !still ? 'pause' : 'idle'
@@ -87,7 +88,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         activity = nextActivity
         isTyping = false
         task = work[activity] ?? task
-        if (work[activity] || activity === 'team') isAtDesk = true
+        if (work[activity] || activity === 'team' || activity === 'waiting') isAtDesk = true
         else if (activity === 'spent') isAtDesk = false
         if (!live || reduced !== nextReduced || nextReduced) {
           live = begin(doing(nextReduced), undefined, live || nextReduced ? undefined : arrives)
@@ -116,6 +117,8 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
           task = 'reply'
           hear(live, doing())
         }
+        // He would get up after a while, but an answer can take longer.
+        if (activity === 'waiting' && live.scene === 'pause') live.since = Math.min(live.since, PAUSE_FOR - 2)
         tickPhase = (tickPhase + 1) % FRAMES_PER_TICK
         if (tickPhase === 0) tick(live, isWatched())
         move(live, room, false)

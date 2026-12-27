@@ -1,5 +1,5 @@
 /** A kind of step that has its own scene. */
-export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team' | 'message' | 'compact'
+export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team' | 'message' | 'compact' | 'waiting'
 /** How a response ended. `stopped` is any end that isn't an answer. */
 export type Ending = 'done' | 'stopped'
 /** He is `spent` while there is no usage left. Like the endings and `idle`, that lasts until the next response starts. */
@@ -85,7 +85,7 @@ export function createCrew() {
   }
 
   return {
-    /** While the end of the transcript `isAway`, the page can't tell that anything is over. */
+    /** While the end of the transcript `isAway`, or its last line is about something else, nothing can be seen to be over. */
     update(seen: Sighting | undefined, nowMs: number, notice?: Notice, isAway = false): { crew: Crew; delay: number | null } {
       if (!seen && isAway) {
         seenAt = nowMs
