@@ -24,6 +24,9 @@ const nearby = 80
 export const observedAttributes = ['aria-label', 'aria-hidden', 'data-testid', 'contenteditable', 'class',
   'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert']
 
+/** He only belongs in Claude Code. Moving between it and chat doesn't reload the page, so this is checked each time. */
+export const isClaudeCode = (): boolean => /^\/code(\/|$)/.test(location.pathname)
+
 export function findComposer(): HTMLElement | null {
   // A second editor (for example, a document pane) must not displace the chat input.
   const candidates = new Set<HTMLElement>()

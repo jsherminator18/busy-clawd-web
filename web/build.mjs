@@ -7,7 +7,7 @@ const metadata = `// ==UserScript==
 // @name         Busy Clawd Web
 // @namespace    urn:busy-clawd-web
 // @version      ${version}
-// @description  Animate Busy Clawd above the Claude.ai composer
+// @description  Animate Busy Clawd on the message box in Claude Code on the web
 // @match        https://claude.ai/*
 // @run-at       document-idle
 // @noframes

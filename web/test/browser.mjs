@@ -21,7 +21,7 @@ async function fixture(t, file) {
     headers: { 'Content-Security-Policy': "default-src 'none'; style-src 'none'; script-src 'none'" },
     body: '<!doctype html><main></main>',
   }))
-  await page.goto('https://claude.ai/new')
+  await page.goto('https://claude.ai/code')
   const session = await page.context().newCDPSession(page)
   const { frameTree } = await session.send('Page.getFrameTree')
   const { executionContextId } = await session.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id })
@@ -68,9 +68,18 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await aligned('fieldset')
   await page.locator('main').evaluate((m, html) => m.insertAdjacentHTML('beforeend', html), composer)
   await marker.waitFor({ state: 'hidden' })
-  await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/new'); m.innerHTML = html }, composer)
+  await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/code/example'); m.innerHTML = html }, composer)
   await marker.waitFor({ state: 'visible' })
   assert.equal(await marker.count(), 1)
+  // Chat has the same kind of composer, and is reached without a reload.
+  for (const path of ['/new', '/chat/example', '/codes']) {
+    await page.locator('main').evaluate((m, [to, html]) => { history.pushState({}, '', to); m.innerHTML = html }, [path, composer])
+    await check('not Claude Code')
+    await marker.waitFor({ state: 'hidden' })
+    await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/code/example'); m.innerHTML = html }, composer)
+    await check('idle')
+    await marker.waitFor({ state: 'visible' })
+  }
   await page.locator('fieldset').evaluate(f => f.replaceWith(...f.children))
   await check('no unique composer')
   await marker.waitFor({ state: 'hidden' })

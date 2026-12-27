@@ -38,9 +38,9 @@ jobs:
             exit 1
           fi
           cat > notes.md <<'NOTES'
-          Clawd above the message box on Claude.ai.
+          Clawd on the message box in Claude Code on the web.
 
-          **Install or update:** open `busy-clawd-web.user.js` below with a userscript manager, such as Tampermonkey or Violentmonkey, then reload Claude.ai.
+          **Install or update:** open `busy-clawd-web.user.js` below with a userscript manager, such as Tampermonkey or Violentmonkey, then reload Claude Code on claude.ai.
 
           Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
           NOTES

@@ -1,6 +1,6 @@
 # Busy Clawd Web
 
-A small Clawd who stands on the message box on [Claude.ai](https://claude.ai) and gets to work when Claude does. He is a userscript, built from the [busy-clawd](https://github.com/samyin999/busy-clawd) desktop plugin.
+A small Clawd who stands on the message box in [Claude Code on the web](https://claude.ai/code) and gets to work when Claude does. He is a userscript, built from the [busy-clawd](https://github.com/samyin999/busy-clawd) desktop plugin.
 
 <table>
 <tr>
@@ -12,7 +12,7 @@ A small Clawd who stands on the message box on [Claude.ai](https://claude.ai) an
 
 <sub>Enlarged animations from the desktop plugin. The userscript draws the same scenes.</sub>
 
-> **In development.** There is no release yet, and he has only been tested on synthetic pages. He may not appear in every Claude.ai layout or language.
+> **In development.** There is no release yet, and he has only been tried briefly on the real site. He may not appear in every layout or language.
 >
 > Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
 
@@ -20,7 +20,7 @@ A small Clawd who stands on the message box on [Claude.ai](https://claude.ai) an
 
 1. Add a userscript manager to your browser: [Tampermonkey](https://www.tampermonkey.net) or [Violentmonkey](https://violentmonkey.github.io). In Chrome, Tampermonkey may also need **Allow User Scripts** turned on in its extension details.
 2. Open [`busy-clawd-web.user.js`](../../releases/latest/download/busy-clawd-web.user.js) from the latest release and confirm the install. The link works once the first release is out.
-3. Reload Claude.ai. Clawd stands on the right end of the message box.
+3. Reload [Claude Code](https://claude.ai/code). Clawd stands on the right end of the message box.
 
 If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
 
@@ -28,6 +28,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 
 ## Good to know
 
+- **Claude Code only:** he stays hidden in regular Claude.ai chats. The script still loads there, because moving between chat and Claude Code doesn't reload the page.
 - **He follows the stop button.** He works while it is visible and rests shortly after it goes. When he starts typing is only for show and doesn't mean a response has begun.
 - **He doesn't celebrate yet,** because a finished response and a cancelled one look the same to him.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
@@ -48,7 +49,7 @@ npm ci
 npm run build
 ```
 
-**If he doesn't appear,** use `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer` or `no room`. Both builds share one identity, so use one at a time.
+**If he doesn't appear,** use `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer`, `no room` or `not Claude Code`. Both builds share one identity, so use one at a time.
 
 | Command | What it does |
 |---|---|
@@ -71,7 +72,7 @@ The browser code is in `web/`. It reuses the desktop plugin's motion and drawing
 
 The automated tests use synthetic pages, so these help when Claude.ai changes or he doesn't appear. Use Chromium with Tampermonkey or Firefox with Violentmonkey, and keep CSP enabled.
 
-- Check new and existing chats. Reload, navigate, resize, change zoom and switch themes. Confirm one Clawd and no blocked controls.
+- Check new and existing Claude Code sessions, and that he hides in regular chats. Reload, navigate, resize, change zoom and switch themes. Confirm one Clawd and no blocked controls.
 - Use synthetic input. Check idle, generation, cancellation, retry and normal completion. Confirm that a short control replacement does not flicker.
 - Switch tabs while generating. Check for a smooth return, then enable reduced motion and verify a static pose.
 - If the script never starts, compare a temporary local copy with `@grant none` against the default header with the grant line omitted. Restore the default afterward. Never disable browser protections.
