@@ -130,6 +130,11 @@ export const inStatusText = (node: Node): boolean => !!node.parentElement?.close
 const readSlots = (): string[] =>
   Array.from(document.querySelectorAll(workingSlot), slot => slot.textContent?.trim() ?? '')
 
+/** While the conversation is compacted, the working line says so in place of a step, and there may be no stop button. */
+const isCompacting = (): boolean =>
+  stepFor(document.querySelector(`${workingLine} [data-state="busy"] [data-morph-key^="${busyLabel}"]`)
+    ?.getAttribute('data-morph-key')?.slice(busyLabel.length) ?? '') === 'compact'
+
 const countOf = (text: string, pattern: RegExp): number => {
   const found = pattern.exec(text)
   return found ? Number.parseInt(found[1] ?? '', 10) || 1 : 0
@@ -197,6 +202,7 @@ export function readSignals(anchor: HTMLElement): Signals {
 
   const spent = isSpent()
   if (controls.length > 1) return { generating: false, spent, reset: true }
+  if (codeComposer && isCompacting()) return { generating: true, step: 'compact' }
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
   if (!controls.length && !(codeComposer && document.querySelector(workingLine + '[data-turn-working="true"]'))) {
     return { generating: false, spent, ending: readEnding() }

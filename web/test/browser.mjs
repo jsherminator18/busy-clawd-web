@@ -255,6 +255,15 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
   await check('read')
+  // Compacting is in the working line rather than in a step, whether or not there is a stop button.
+  for (const name of ['Send', 'Stop']) {
+    await label(button, name)
+    await line.evaluate(l => l.insertAdjacentHTML('beforeend', '<div id="compacting" data-cds="TurnStatus" data-state="busy">' +
+      '<span data-morph-key="busy|Compacting session">Compacting session</span></div>'))
+    await check('compact')
+    await page.locator('#compacting').evaluate(row => row.remove())
+  }
+  await check('read')
   // The browser says when the network is gone. The page doesn't.
   await page.context().setOffline(true)
   await check('offline')
@@ -276,25 +285,25 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div data-cds="Prose">Private agent message</div>' +
     '<div data-cds="TurnStatus" data-state="done"><span data-morph-key="done|">Check the private error log</span></div>' +
     '<div data-perf-region="side_pane"><p>Connecting to session…</p></div>' +
-    '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
+    '<div role="status" data-secret="Private agent 123" title="Private">Something went wrong with Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 16 · Page parts: 1/2' }).click()
+  await page.getByRole('button', { name: 'Phrases: 17 · Page parts: 1/1' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, parts] = listed.split('\n\n')
   assert.deepEqual(phraseList.split('\n'), ['? | busy | Ran 2 subagents, 1 still running',
     '? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
-    'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
+    'command | busy | Running a command', 'compact | busy | Compacting session', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
     'working line | # background command running', 'working line | # subagents working, # background command running',
     'working line | # task running', 'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
-  assert.equal(missing, 'Page parts not seen yet: failure')
-  assert.match(parts, /^== compacting ==\nin page: /)
-  assert.ok(parts.includes('<div role="status" data-secret="… agent #">Compacting ….…, #% done</div>'), parts)
+  assert.equal(missing, 'Page parts not seen yet: none')
+  assert.match(parts, /^== failure ==\nin page: /)
+  assert.ok(parts.includes('<div role="status" data-secret="… agent #">Something went wrong with ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend', '<div id="failed" data-cds="TurnStatus" data-state="failed">' +
     '<span data-morph-key="failed|Running subagent">Running subagent</span></div>'))
-  await page.getByRole('button', { name: /Page parts: 2\/2/ }).waitFor()
+  await page.waitForFunction(() => document.querySelector('[data-busy-clawd-status] textarea').value.includes('failed|Running subagent'))
   await page.locator('#failed').evaluate(row => row.remove())
   await page.getByRole('button', { name: 'Clear' }).click()
   await page.getByRole('button', { name: /^Phrases/ }).click()

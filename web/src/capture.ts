@@ -2,7 +2,6 @@
 // It keeps the outline of the few parts of the page he can't act out yet, with everything but common interface words masked.
 
 const topics: Readonly<Record<string, RegExp>> = {
-  compacting: /\bcompacting\b/i,
   failure: /\b(errors?|overloaded|limit reached|went wrong|response failed|(agents?|tasks?|commands?) (failed|stopped))\b/i,
 }
 export const topicNames: readonly string[] = Object.keys(topics)
