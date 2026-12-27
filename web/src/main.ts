@@ -90,7 +90,10 @@ function mount() {
     const { crew, delay: crewDelay } = crewTracker.update(readCrew(), now, readNotice())
     const signals = { ...readSignals(anchor), agents: crew.agents }
     // The page itself doesn't mention it, and goes on as if Claude can be heard.
-    if (signals.generating && !navigator.onLine) signals.step = 'offline'
+    if (!navigator.onLine) {
+      debug?.note('browser', signals.generating ? 'offline while working' : 'offline while resting')
+      if (signals.generating) signals.step = 'offline'
+    }
     // For when the page doesn't say how it ended.
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
     const { activity, delay } = tracker.update(signals, now)
