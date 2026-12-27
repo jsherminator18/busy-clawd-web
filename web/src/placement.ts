@@ -35,7 +35,8 @@ export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): 
     Object.assign(canvas.style, {
       position: 'fixed',
       pointerEvents: 'none',
-      zIndex: '1000',
+      // The same layer as the page, which comes before him. Menus open after him or in a higher layer, so they cover him.
+      zIndex: '0',
       width: `${width}px`,
       height: `${height}px`,
       left: `${right - width}px`,

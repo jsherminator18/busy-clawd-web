@@ -52,7 +52,7 @@ test('places a fixed canvas on top of the visible composer, with room for minis 
   assert.deepEqual(canvas.style, {
     position: 'fixed',
     pointerEvents: 'none',
-    zIndex: '1000',
+    zIndex: '0',
     width: '286px',
     height: '48px',
     left: '354px',

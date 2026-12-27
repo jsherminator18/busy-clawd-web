@@ -413,6 +413,24 @@ test('default build animates, respects reduced motion and cleans up', async t =>
   await page.waitForFunction(() => document.querySelector('canvas').width === 572)
   const initial = await pixels()
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, initial)
+  // A menu covers him, but the page's own layer doesn't.
+  const cover = isMenu => page.evaluate(last => {
+    const layer = document.createElement('div')
+    layer.id = 'layer'
+    Object.assign(layer.style, { position: 'fixed', inset: '0', background: 'rgb(1, 2, 3)', zIndex: last ? '' : '0' })
+    if (last) document.body.append(layer)
+    else document.body.prepend(layer)
+  }, isMenu)
+  const shot = async () => (await page.screenshot({ clip: await canvasLocator.boundingBox() })).toString('base64')
+  const fade = opacity => canvasLocator.evaluate((c, value) => { c.style.opacity = value }, opacity)
+  for (const isMenu of [false, true]) {
+    await cover(isMenu)
+    const picture = await shot()
+    await fade('0')
+    assert.equal(picture === await shot(), isMenu)
+    await fade('')
+    await page.locator('#layer').evaluate(layer => layer.remove())
+  }
   // A click on him also reaches the page behind him.
   const { x, y, width } = await canvasLocator.boundingBox()
   await page.evaluate(() => document.addEventListener('click', e => { document.body.dataset.clicked = e.target.tagName }))
