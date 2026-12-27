@@ -48,7 +48,8 @@ additions() {
   staged | { grep -Fxv "+$handle <$email>" || true; }
 }
 
-if additions "$1" | grep -Ei 'claude-session[:]|claude\.ai/(code/session_|chat/|share/)' >/dev/null; then
+# Credits may hold names and addresses, but no links, so this reads the whole message.
+if { [ -n "$picked" ] || cat "$1"; staged; } | grep -Ei 'claude-session[:]|claude\.ai/(code/session_|chat/|share/)' >/dev/null; then
   echo "Remove links to AI chats or sessions from the commit message and staged changes." >&2
   exit 1
 fi

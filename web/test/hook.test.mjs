@@ -58,6 +58,8 @@ test('the commit hook checks staged content whatever the color settings, and lea
     [session, 'Link in a file', /AI chats or sessions/],
     ['text', `Link in a message\n\n${session}`, /AI chats or sessions/],
     ['text', 'Session trailer\n\n' + trailer('Claude-Session', 'abc'), /AI chats or sessions/],
+    ['text', 'Link in a credit\n\n' + trailer('Co-Authored-By', `Claude ${session}`), /AI chats or sessions/],
+    ['text', 'Link in a sign-off\n\n' + trailer('Signed-off-by', `Someone ${session}`), /AI chats or sessions/],
     [`Write to example <${noreply}>`, 'Own address', /identifying information/],
   ]
   for (const [text, message, reason] of blocked) {
@@ -83,7 +85,7 @@ test('the commit hook checks staged content whatever the color settings, and lea
   git('checkout', '-qb', 'conflict', 'main')
   await write('shared.txt', `theirs ${address}`)
   git('add', '.')
-  commitAsOther('Their change\n\n' + trailer('Signed-off-by', other))
+  commitAsOther('Their change\n\n' + trailer('Signed-off-by', `${other} ${session}`))
   git('checkout', '-q', 'main')
   await write('shared.txt', 'ours')
   git('add', '.')
