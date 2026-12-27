@@ -1,13 +1,15 @@
 import type { Shell } from '../types'
+import { nightcapOn } from './costumes'
 import { during, him, isIn, mug } from './idles'
-import { ownHat } from './minis'
+import { miniLegs, ownHat } from './minis'
 import type { Worn } from './minis'
-import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, edge, eyes, GOLD, GRAY, HAND, hand, INK, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
+import { BLUE, body, CLAY, clicked, drawnBy, dressed, ease, eyes, GOLD, GRAY, HAND, hand, INK, LINE, miniEyes, paint, PALE, PAPER, pick, put, r, RED, stub, times } from './pixels'
 import type { Look, Part } from './pixels'
 
 /**
- * The times something is out of the ordinary: he can't get through to Claude, the usage has run out, a helper's work
- * comes to nothing, a command still runs after he has left his desk, and the conversation is being compacted.
+ * The times something is out of the ordinary: he can't get through to Claude, Claude won't do something, the usage has run
+ * out, a helper's work comes to nothing, a command still runs after he has left his desk, and the conversation is being
+ * compacted.
  */
 
 const BLACK = '#0c0c0c'
@@ -79,6 +81,22 @@ export const trying = (t: number, screen: number, leaving: number): { lean: numb
   look: screen >= THROUGH + 8 ? 'happy' : 'open',
 })
 
+// ---- Claude won't do it ----
+
+/** Frames he takes to shake his head, and how many are left of it if something else comes up. */
+export const SHAKES = 45
+export const STOPS_SHAKING = 8
+const EACH_WAY = 19
+/** How far his head is turned `t` frames into it, from -1 to 1: twice to either side, less and less, and he is back where he was. */
+export const shakeAt = (t: number): number => -Math.sin((t / EACH_WAY) * Math.PI * 2) * ease(t, 0, 5) * (1 - 0.35 * ease(t, 10, 26)) * (1 - ease(t, SHAKES - 13, SHAKES))
+/**
+ * How that shows on him, who has no neck: his eyes go across, and the rest of him gives a little with them. At his desk he
+ * looks a little toward his screen already, so there they go less far that way and further the other. Drawn coarsely it is
+ * only his eyes, and never as far as the edge of his face.
+ */
+export const shaking = (turned: number, isAtDesk: boolean): { lean: number; ex: number } =>
+  paint.isCoarse ? { lean: 0, ex: Math.round(isAtDesk ? 4 * Math.min(0, turned) : 2 * turned) } : { lean: 1.2 * turned, ex: Math.round(2.6 * turned - (isAtDesk ? 1.2 * Math.abs(turned) : 0)) }
+
 // ---- The usage has run out ----
 
 /** His screen going dark as an old one does, closing to a line. `u` is how far it has got, from 0 to 1. */
@@ -91,17 +109,13 @@ export const goesOff = (x: number, y: number, w: number, h: number, u: number): 
   r(x, y + h / 2 - 1, w, 2, INK)
   r(x + w / 2 - 24 * (1 - u), y + h / 2 - 1, 48 * (1 - u), 1, PALE)
 }
-/** His nightcap, on a head whose top is at `y`. It comes and goes over the top: `on` is how far down it is, from 0 to 1. */
+/**
+ * His nightcap, on a head whose top is at `y`. It comes and goes over the top: `on` is how far down it is, from 0 to 1. With
+ * the one from his wardrobe on already he needs no other.
+ */
 export const nightcap = (y: number, on: number): void => {
-  if (on <= 0) return
-  const top = y - Math.round(34 * (1 - ease(on, 0, 1)))
-  r(12, top - 5, 22, 3, BLUE)
-  r(11, top - 8, 19, 3, BLUE)
-  r(13, top - 10, 12, 2, BLUE)
-  r(8, top - 6, 4, 7, BLUE)
-  edge(6, Math.round(top) + 1, 5, 5)
-  r(6, top + 1, 5, 5, PAPER)
-  r(11, top - 2, 26, 3, PAPER)
+  if (on <= 0 || dressed.hasNightcap === true) return
+  nightcapOn(12, y - Math.round(34 * (1 - ease(on, 0, 1))))
   dressed.over?.()
 }
 /** One quiet round: a sip of cocoa, and later he nods off for a moment and catches himself. */
@@ -110,15 +124,17 @@ const SIPS = [40, 54] as const
 const NODS = [120, 136, 141, 143] as const
 const WIDE_AWAKE = 150
 const isStirring = (t: number): boolean => isIn(t % NIGHT, ...SIPS) || isIn(t % NIGHT, NODS[0], NODS[3])
-/** Standing there with his nightcap and his cocoa, as far as they have come, from 0 to 1. */
-export const goodnight = (t: number, cap: number, cocoa: number, leaving: number): void => {
+/** Standing there with his nightcap and his cocoa, as far as they have come, from 0 to 1. He `isWoken` by his clock once there is usage again. */
+export const goodnight = (t: number, comes: number, cocoa: number, leaving: number, isWoken = false): void => {
+  // He only looks up for one that is on its way.
+  const cap = dressed.hasNightcap === true ? 1 : comes
   const p = t % NIGHT
   const has = ease(cocoa, 0, 1)
   const sip = during(p, ...SIPS, 5) * (1 - leaving)
   const nod = (ease(p, NODS[0], NODS[1]) - ease(p, NODS[2], NODS[3])) * (1 - leaving)
   const isSettling = leaving === 0 && cocoa > 0 && cocoa < 0.5
   const squash = (isSettling ? 1 : 0) + 2.4 * nod
-  const isAwake = cap < 1 || cocoa < 0.5 || leaving > 0 || isIn(p, NODS[3] - 1, WIDE_AWAKE)
+  const isAwake = isWoken || cap < 1 || cocoa < 0.5 || leaving > 0 || isIn(p, NODS[3] - 1, WIDE_AWAKE)
   const isShut = sip > 0.7 || nod > 0.6
   him({ squash, right: sip - has, look: isShut ? 'shut' : isAwake ? 'open' : 'none', ey: cap < 1 ? -2 * (1 - ease(cap, 0, 1)) : 0 })
   const y = 28 + Math.round(squash)
@@ -153,18 +169,25 @@ export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: 
   const isReaching = isIn(u, 4, 11)
   const top = 37 + Math.round(u < 1.5 ? -1 : -shrug)
   const lid = Math.round(13 - 12 * ease(u, 17.5, 21))
-  r(17 + nudge, 45 - lid, 16, lid, GRAY)
-  if (lid > 2) r(18 + nudge, 46 - lid, 14, lid - 2, BLACK)
-  if (lid === 13 && hasFailed) sign(22 + nudge, 36, CROSS, RED)
-  r(14 + nudge, 45, 20, 2, PALE)
-  r(14 + nudge, 47, 20, 1, GRAY)
+  if (paint.isCoarse) {
+    // The frame is as red as the cross, or there would be nothing left of it where that is.
+    r(17 + nudge, 45 - lid, 16, lid + 3, lid === 13 && hasFailed ? RED : GRAY)
+    if (lid > 3) r(19 + nudge, 47 - lid, 12, lid - 3, BLACK)
+    if (lid === 13 && hasFailed && !paint.isCoarsest) [[22, 36], [26, 36], [24, 38], [22, 40], [26, 40]].forEach(([x = 0, y = 0]) => r(x + 1 + nudge, y, 2, 2, RED))
+  } else {
+    r(17 + nudge, 45 - lid, 16, lid, GRAY)
+    if (lid > 2) r(18 + nudge, 46 - lid, 14, lid - 2, BLACK)
+    if (lid === 13 && hasFailed) sign(22 + nudge, 36, CROSS, RED)
+    r(14 + nudge, 45, 20, 2, PALE)
+    r(14 + nudge, 47, 20, 1, GRAY)
+  }
   // A wisp of smoke off the top.
   if (hasFailed) [1, 4].forEach((from, i) => {
     const v = (u - from) / 9
     const size = v > 0.6 ? 1 : 2
     if (v > 0 && v < 1) r(27 + i * 2 + Math.sin(v * 5) * 1.5, 30 - v * 9, size, size, LINE)
   })
-  ;[2, 4, 9, 11].forEach(q => r(q + nudge, 45, 1, 3, CLAY))
+  miniLegs(nudge)
   ;[
     [0, top + 4 - 3 * shrug],
     [12, top + 4 - (isReaching ? 3 : 3 * shrug)],
@@ -184,7 +207,7 @@ export const gaveOut = (u: number, hasFailed: boolean, hat: string, isBlinking: 
   // At its laptop, and then at him.
   const ex = u < 11 ? 1 : 0
   worn?.face(3 + ex + nudge, top + 2)
-  ;[3, 10].forEach(q => (shrug > 0.5 || isBlinking ? r(q + ex - (ex > 0 ? 1 : 0) + nudge, top + 3, 2, 1, INK) : r(q + ex + nudge, top + 2, 1, 2, INK)))
+  miniEyes().map(q => (paint.isCoarse ? q - ex : q - 1)).forEach(q => (shrug > 0.5 || isBlinking ? r(q + ex - (ex > 0 ? 1 : 0) + nudge, top + 3, 2, 1, INK) : r(q + ex + nudge, top + 2, 1, 2, INK)))
 }
 /** In a narrow window it is only a picture on his screen, and there the call drops. */
 export const callDrops = (x: number, y: number, w: number, h: number, hasFailed: boolean): void => {
@@ -199,13 +222,22 @@ export const showsEnd = (how: Shell): number => (how === 'stopped' ? 6 : 11)
 /** The little terminal he left on: how long it has been, how far down it is, and how long ago its last command ended, and how. */
 export type LeftOn = { t: number; drop: number; over?: number | undefined; how: Shell }
 export const leftOn = ({ t, drop, over, how }: LeftOn): void => {
-  const { drop: his } = paint
+  const { drop: his, isCoarse } = paint
   paint.drop = drop
   r(63, 23, 21, 17, GRAY)
-  r(64, 24, 19, 15, BLACK)
+  r(64, 24, 19, isCoarse ? 14 : 15, BLACK)
   r(71, 40, 5, 5, GRAY)
   r(67, 45, 13, 3, PALE)
-  if (over === undefined) {
+  if (over === undefined && isCoarse) {
+    // Lines twice as thick, so there are fewer of them.
+    r(66, 26, 2, 2, TERM_GREEN)
+    r(70, 26, 8, 2, PAPER)
+    const last = Math.floor(t / 13)
+    times(2, j => {
+      const long = pick([12, 7, 10, 14, 6, 11, 8], last + j)
+      r(66, 30 + j * 4, j === 1 ? Math.min(long, (t % 13) * 1.6) : long, 2, (last + j) % 4 === 0 ? GOLD : TERM_GRAY)
+    })
+  } else if (over === undefined) {
     r(66, 26, 1, 1, TERM_GREEN)
     r(67, 27, 1, 1, TERM_GREEN)
     r(66, 28, 1, 1, TERM_GREEN)

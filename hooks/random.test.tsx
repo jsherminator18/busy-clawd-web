@@ -1,7 +1,8 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Doing, Stage } from '../types'
+import { test } from './patient'
 import { register } from './register'
 
 // Long random but plausible sessions, checked against what must hold whatever happens.
@@ -25,7 +26,7 @@ const TOOLS = ['Bash', 'PowerShell', 'Read', 'Edit', 'Write', 'WebSearch', 'WebF
 const REASONS = ['answer', 'answer', 'answer', 'aborted', 'error', 'refusal'] as const
 const ERRORS = ['rate_limit', 'overloaded', 'server_error', 'unknown', 'billing_error']
 
-const world = (random: () => number, isMessy: boolean) => {
+const world = (random: () => number, isMessy: boolean, hasPicked: boolean) => {
   const hooks = new Map<string, Hook>()
   let follows: { tool: RegExp } | undefined
   register(((event: string, ...rest: unknown[]) => {
@@ -43,8 +44,9 @@ const world = (random: () => number, isMessy: boolean) => {
     if (isMessy) for (let i = Math.floor(random() * 12); i > 0; i--) await Promise.resolve()
   }
   const agents = new Map<string, string>()
+  let isMended = false
   const maybeFails = (): void => {
-    if (isMessy && random() < 0.01) throw new Error('the host said no')
+    if (isMessy && !isMended && random() < 0.01) throw new Error('the host said no')
   }
   const $ = {
     state: {
@@ -78,7 +80,7 @@ const world = (random: () => number, isMessy: boolean) => {
       maybeFails()
       return now
     } },
-    store: { get: async () => undefined, set: async () => undefined },
+    store: { get: async (key: string) => (key === 'outfit' && hasPicked ? {} : undefined), set: async () => undefined },
     ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) },
   } as unknown as EngineInterface
 
@@ -115,6 +117,7 @@ const world = (random: () => number, isMessy: boolean) => {
     $, raise, pick, random, agents, wrong, trace, hooks,
     crew: () => kept.get('crew')?.value as Doing | undefined,
     stage: () => kept.get('stage')?.value as Stage | undefined,
+    mend: () => void (isMended = true),
     timers: () => waits.length,
     most: () => most,
     has: (percent: number) => void (usage = percent),
@@ -273,10 +276,11 @@ const over = async ({ raise, agents, pick }: ReturnType<typeof world>, id: strin
 }
 
 for (const isMessy of [false, true]) {
-  test(`${isMessy ? 'messy' : 'orderly'} sessions, long and random, always come to rest`, { timeoutMs: 45_000 }, async () => {
+  test(`${isMessy ? 'messy' : 'orderly'} sessions, long and random, always come to rest`, async () => {
     const seen = new Set<string>()
     for (let seed = 1; seed <= 40; seed++) {
-      const now = world(generator(seed + (isMessy ? 1000 : 0)), isMessy)
+      const hasPicked = seed % 2 === 0
+      const now = world(generator(seed + (isMessy ? 1000 : 0)), isMessy, hasPicked)
       const { raise, pick, random, agents, wrong, trace } = now
       const shells = new Set<string>()
       const fail = (what: string): void => {
@@ -330,6 +334,7 @@ for (const isMessy of [false, true]) {
       await now.pass(600_000)
       if (isMessy) {
         // One more, with nothing going wrong any more, puts everything right.
+        now.mend()
         await raise('prompt.submit', { text: 'hi', origin: { kind: 'sdk' } })
         await raise('turn.start', { turnId: 'last', text: '' })
         await raise('turn.complete', { turnId: 'last', reason: 'answer', answer: '' })
@@ -339,7 +344,8 @@ for (const isMessy of [false, true]) {
       if (wrong.length > 0) fail(wrong.join('; '))
       if (crew === undefined || !RESTING.includes(crew.act) || crew.helpers.length > 0 || crew.shell === 'running') fail('never comes to rest')
       if (now.stage()?.isOff === true) fail('stays away')
-      if (now.timers() > 0 || now.most() > 12) fail(`timers: ${now.timers()} left, ${now.most()} at once`)
+      // Whoever never picked anything to wear has one for the season, and that is all.
+      if (now.timers() !== (hasPicked ? 0 : 1) || now.most() > 12) fail(`timers: ${now.timers()} left, ${now.most()} at once`)
       if (JSON.stringify(crew).length > 3000) fail('grows')
     }
     expect([...seen].sort()).toEqual(['code', 'command', 'compact', 'done', 'idle', 'lost', 'pause', 'ponder', 'read', 'reply', 'spent', 'stuck', 'team', 'think', 'web'])

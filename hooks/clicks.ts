@@ -1,10 +1,11 @@
 import type { ClientPointerEvent } from 'claude-code'
 
 import { IDLES } from './idles'
-import { FRAMES_PER_TICK, hasMoment, timeOf, wake } from './motion'
+import { FRAMES_PER_TICK, hasMoment, isAway, isNapping, timeOf, wake } from './motion'
 import type { Live } from './motion'
-import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, paint, put } from './pixels'
-import { frame, HELPER_WIDTH, isScreenAct, PER_COLUMN, PER_ROW } from './scenes'
+import { LIES } from './nap'
+import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, miniEyes, paint, put } from './pixels'
+import { frame, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW } from './scenes'
 import type { Idle, Part, Scene } from './scenes'
 
 /**
@@ -18,6 +19,9 @@ const LONGEST_WAIT = 15
 /** How long their eyes take to come round, and to go back. */
 const TURN = 3
 const SMILE = 30
+/** How long he opens one eye if he was asleep, and how long that takes. */
+const PEEK = 36
+const LID = 3
 const WAVE = 48
 /** How long the arm takes to go up or down, and each swing of it. */
 const RAISE = 9
@@ -34,6 +38,8 @@ type Hello = {
   frames?: number
   lasts: number
   isWaving: boolean
+  /** Fast asleep out of usage, he only opens one eye for a moment. */
+  isPeeking?: boolean
   /** The moment of their own movement at which they are at rest. At a computer he says so himself, and a helper stops there. */
   at: number
   isStopping?: boolean
@@ -68,7 +74,7 @@ const poseAt = (idle?: Idle): { pieces: Part[]; eyes?: string } => {
     if (y + 4 + paint.drop <= HEIGHT) pose.eyes = `${left} ${y}`
     return false
   }
-  pose.pieces = frame('idle', 0, 0, undefined, undefined, 0, idle).filter(([, , , , color]) => color === CLAY || color === HAND)
+  pose.pieces = frame('idle', 0, 0, undefined, { helpers: [], room: MOST_HELPERS }, 0, idle).filter(([, , , , color]) => color === CLAY || color === HAND)
   delete clicked.him
 
   return pose
@@ -78,8 +84,8 @@ const soon = (now: number, isIt: (t: number) => boolean): number | undefined =>
   Array.from({ length: LONGEST_WAIT + 1 }, (_, i) => now + i / FRAMES_PER_TICK).find(isIt)
 
 /** When one of his idles next has him standing straight. If that is too long, his eyes come round from where they are. */
-const restInIdle = ({ which }: Idle, now: number): number => {
-  const pose = (t: number): ReturnType<typeof poseAt> => poseAt({ which, t })
+const restInIdle = ({ which, free = 0 }: Idle, now: number): number => {
+  const pose = (t: number): ReturnType<typeof poseAt> => poseAt({ which, t, free })
   // With his back turned, or down out of sight or about to be, there is no face to smile with, so it waits until there is.
   let from = now
   while (pose(from).eyes === undefined || pose(from + LONGEST_WAIT / FRAMES_PER_TICK).eyes === undefined) {
@@ -102,17 +108,24 @@ const restOfMini = (id: number, now: number): number => {
 
 const greetHim = (live: Live, parts: readonly Part[], his: number): void => {
   const { him } = of(live)
-  // Nor once there is something else for him to do: he is finishing off already.
-  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.scene === 'done') return
+  // Nor once there is something else for him to do: he is finishing off already, or about to shake his head.
+  if (him.hello !== undefined || live.arriving !== undefined || live.swap !== undefined || live.finishing !== undefined || live.rung !== undefined || live.shake !== undefined || live.scene === 'done') return
   const isAsleep = live.scene === 'sleep'
   // Work that has just come in gets him up by itself.
   if (isAsleep && live.wanted !== 'sleep') return
   if (isAsleep) wake(live)
   const { scene, computer, idle } = live
   const now = timeOf(live)
+  if (isNapping(live)) {
+    if (live.since >= LIES) him.hello = { age: 0, frames: 0, lasts: PEEK, isWaving: false, isPeeking: true, at: now, scene, computer }
+    return
+  }
   const isStanding = (scene === 'idle' || scene === 'ponder' || isAsleep) && idle === undefined
   // Off the keys, or without his cocoa until he has waved.
   if (isScreenAct(scene) || isAsleep) live.isLookingUp = true
+  // Whatever silly thing he is at he puts away first, and none comes while he smiles.
+  if (live.silly !== undefined) live.silly.away ??= 0
+  live.untilSilly = Math.max(live.untilSilly, WAVE)
   const at = idle === undefined ? now : restInIdle(idle, idle.t + live.part)
   him.hello = { age: 0, lasts: isStanding ? WAVE : SMILE, isWaving: isStanding, at, scene, computer, idle }
   // They are all to the right of him. Nearer by, that color is the thin edge of his hat.
@@ -137,7 +150,8 @@ export const press = (live: Live, room: number, event: ClientPointerEvent, draw:
   const x = (event.fine?.x ?? event.x + 0.5) * PER_COLUMN
   const y = (event.fine?.y ?? event.y + 0.5) * PER_ROW
   if (!parts.some(([left, top, w, h]) => x >= left && x < left + w && y >= top && y < top + h)) return
-  const his = room * HELPER_WIDTH
+  // Wherever he has wandered off to, no mini is there.
+  const his = isAway(live) ? 0 : room * HELPER_WIDTH
   if (event.button === 'right') return x >= his ? open() : undefined
   if (x >= his) return greetHim(live, parts, his)
   // The nearest to him comes first, wherever each has walked to.
@@ -196,8 +210,8 @@ export const step = (live: Live, isStill: boolean): void => {
       Object.assign(hello, { idle: live.idle, at: 0, isWaving: false, lasts: Math.max(SMILE, frames + TURN), letGo: { arm: armOf(hello), turn: 1, since: 0, isAll: false } })
     }
     const own = idle === undefined ? timeOf(live) : live.idle === undefined ? Number.POSITIVE_INFINITY : live.idle.t + live.part
-    const isReady = own >= at && live.stop === undefined && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
-    const isOff = live.finishing !== undefined || live.swap !== undefined || live.scene !== scene || live.computer !== computer
+    const isReady = own >= at && live.silly === undefined && live.stop === undefined && (!isScreenAct(scene ?? 'idle') || live.isResting === true) && (scene !== 'compact' || hasMoment(live)) && (live.lids.shut === 0 || age >= LONGEST_WAIT)
+    const isOff = live.finishing !== undefined || live.swap !== undefined || (hello.isPeeking === true && live.rung !== undefined) || live.scene !== scene || live.computer !== computer
     advance(him, timeOf(live), isReady, isOff, isStill)
     // His hands go on from where they stopped, once he has looked back.
     if (him.hello === undefined || isOff) delete live.isLookingUp
@@ -208,7 +222,7 @@ export const step = (live: Live, isStill: boolean): void => {
     if (helper === undefined) return void minis.delete(id)
     const isCalm = helper.isBlinking !== true && (helper.stride ?? 0) === 0
     const isReady = helper.age - mini.rested >= (mini.hello?.at ?? 0) && (isCalm || (mini.hello?.age ?? 0) >= LONGEST_WAIT)
-    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined, isStill)
+    advance(mini, helper.age, isReady, helper.leaving !== undefined || helper.reads !== undefined || helper.changing !== undefined || helper.ducked > 0, isStill)
   })
 }
 
@@ -243,6 +257,13 @@ const lift = (w: number, h: number, color: string, by: number): void => {
 /** Draws his eyes on the way round to whoever clicked, or smiling at them, and his arm if he waves. */
 const drawHim = (hello: Hello, isStill: boolean, left: number, y: number, gap: number): boolean => {
   const { frames = -1, letGo, zs = [], age } = hello
+  if (hello.isPeeking === true) {
+    // Once there is something else for him, both of them open.
+    if (letGo !== undefined) return false
+    eyes(left, y, isStill || (frames >= LID && frames < PEEK - LID) ? 'peek' : 'stir', gap)
+
+    return true
+  }
   if (isStill) {
     if (frames >= 0) eyes(left, y, 'happy', gap)
 
@@ -267,15 +288,18 @@ const drawMini = (hello: Hello, isStill: boolean): boolean => {
   const { frames = -1, letGo } = hello
   const top = (paint.parts.findLast(isMiniBody)?.[1] ?? 0) - paint.drop
   const turn = isStill ? 0 : turnOf(hello)
-  const smile = (from: number): void =>
-    [from, from + 7].forEach(q => {
+  const smile = (by: number): void =>
+    miniEyes().forEach(eye => {
+      // That small, a smile would only be a smudge.
+      if (paint.isCoarse) return put(eye, top + 2, 1, 2, INK)
+      const q = eye - by
       put(q - 1, top + 3, 1, 1, INK)
       put(q, top + 2, 1, 1, INK)
       put(q + 1, top + 3, 1, 1, INK)
     })
   if (isStill && frames >= 0) {
     clicked.face?.(4, top + 2)
-    smile(4)
+    smile(0)
   }
   if (isStill) return frames >= 0
   const by = half(armOf(hello) / 2)
@@ -287,8 +311,8 @@ const drawMini = (hello: Hello, isStill: boolean): boolean => {
   // One that has just finished has its own smile.
   if (turn === 0 || letGo?.isAll === true) return false
   clicked.face?.(half(4 - turn), top + 2)
-  if (turn === 1) smile(3)
-  else [4, 11].forEach(q => put(half(q - turn), top + 2, 1, 2, INK))
+  if (turn === 1) smile(1)
+  else miniEyes().forEach(q => put(half(q - turn), top + 2, 1, 2, INK))
 
   return true
 }

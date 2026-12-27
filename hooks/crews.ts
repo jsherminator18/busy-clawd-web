@@ -161,6 +161,17 @@ export const CREWS: Record<string, Crew> = {
       { hat: 'bow', clothes: 'ghost' },
     ],
   },
+  newYear: {
+    name: 'New Year',
+    him: { hat: 'year', clothes: 'glitter', accessory: 'sparkler' },
+    minis: [
+      { hat: 'party', accessory: 'horn' },
+      { hat: 'clock', clothes: 'tuxedo' },
+      { hat: 'top', clothes: 'glitter', accessory: 'sparkler' },
+      { hat: 'year', clothes: 'waistcoat', accessory: 'bowTie' },
+      { hat: 'bow', clothes: 'glitter', accessory: 'hearts' },
+    ],
+  },
   snow: {
     name: 'Snowman and penguins',
     him: { hat: 'top', clothes: 'snowman', accessory: 'scarf' },
@@ -214,6 +225,17 @@ export const CREWS: Record<string, Crew> = {
       { clothes: 'tuxedo', accessory: 'shades' },
       { hat: 'bow', accessory: 'hearts' },
       { hat: 'cap', accessory: 'cinema' },
+    ],
+  },
+  sleepover: {
+    name: 'Sleepover',
+    him: { hat: 'nightcap', clothes: 'pyjamas', accessory: 'cheeks' },
+    minis: [
+      { hat: 'curlers', clothes: 'bathrobe' },
+      { clothes: 'bear' },
+      { hat: 'sleepMask', clothes: 'pyjamas' },
+      { clothes: 'dino', accessory: 'teddy' },
+      { hat: 'nightcap', clothes: 'night' },
     ],
   },
 }

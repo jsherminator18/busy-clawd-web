@@ -106,6 +106,76 @@ const hat = (name: string, left: number, low: number, rows: readonly string[], i
   }
 }
 
+/** His nightcap, on a head whose top left is there: the one he puts on by himself, out of usage, and the one in his wardrobe. */
+export const nightcapOn = (x: number, y: number): void => {
+  if (paint.isCoarse) {
+    // Its white rim comes right down to his eyes, so that no character of it has more than two colors.
+    r(x + 2, y - 10, 12, 2, BLUE)
+    r(x, y - 8, 18, 2, BLUE)
+    r(x - 2, y - 6, 24, 4, BLUE)
+    r(x - 4, y - 6, 4, 8, BLUE)
+    r(x - 6, y + 2, 4, 4, PAPER)
+    return r(x - 2, y - 2, 28, 6, PAPER)
+  }
+  r(x, y - 5, 22, 3, BLUE)
+  r(x - 1, y - 8, 19, 3, BLUE)
+  r(x + 1, y - 10, 12, 2, BLUE)
+  r(x - 4, y - 6, 4, 7, BLUE)
+  edge(x - 6, Math.round(y) + 1, 5, 5)
+  r(x - 6, y + 1, 5, 5, PAPER)
+  r(x - 1, y - 2, 26, 3, PAPER)
+}
+/** The numbers from 0 to 9 beside each other: five wide and seven high for him, and four by five for a mini. */
+const NUMBERS = [
+  '.ooo. ..oo. oooo. oooo. oo.oo ooooo .ooo. ooooo .ooo. .ooo.',
+  'oo.oo .ooo. ...oo ...oo oo.oo oo... oo... ...oo oo.oo oo.oo',
+  'oo.oo ..oo. ...oo ...oo oo.oo oo... oo... ...oo oo.oo oo.oo',
+  'OO.OO ..OO. .OOO. .OOO. OOOOO OOOO. OOOO. ..OO. .OOO. .OOOO',
+  'OO.OO ..OO. OO... ...OO ...OO ...OO OO.OO ..OO. OO.OO ...OO',
+  'OO.OO ..OO. OO... ...OO ...OO ...OO OO.OO .OO.. OO.OO ...OO',
+  '.OOO. .OOOO OOOOO OOOO. ...OO OOOO. .OOO. .OO.. .OOO. .OOO.',
+]
+const SMALL_NUMBERS = [
+  '.OO. .OO. OOO. OOO. O..O OOOO .OO. OOOO .OO. .OO.',
+  'O..O ..O. ...O ...O O..O O... O... ...O O..O O..O',
+  'O..O ..O. .OO. .OO. OOOO OOO. OOO. ..O. .OO. .OOO',
+  'O..O ..O. O... ...O ...O ...O O..O .O.. O..O ...O',
+  '.OO. .OOO OOOO OOO. ...O OOO. .OO. .O.. .OO. .OO.',
+]
+const spell = (numbers: readonly string[], text: string): string[] => {
+  const wide = (numbers[0] ?? '').indexOf(' ')
+
+  return numbers.map(row => [...text].map(number => row.slice(Number(number) * (wide + 1)).slice(0, wide)).join('.'))
+}
+/** The year to wear: the one it is, and all through December the one that is coming. */
+export const yearFor = (now: Date): number => now.getFullYear() + (now.getMonth() === 11 ? 1 : 0)
+/** A headband with a year on it, every number on a spring of its own. */
+export const yearBand = (year: number): string[] => [...[...spell(NUMBERS, String(year)), '..k.....k.....k.....k..', '..k.....k.....k.....k..'].map(row => `${row}.`), 'k'.repeat(24)]
+/** On a mini there is only room for the last two, if they are to be read. */
+export const smallYearBand = (year: number): string[] => [...spell(SMALL_NUMBERS, String(year).slice(-2)).map(row => `..${row}...`), '.kkkkkkkkkkkk.']
+export const YEAR = yearFor(new Date())
+/** The same three wide and four high, for a coarse drawing: that is one character of `blocks` high. */
+const COARSE_NUMBERS = [
+  'ooo .o. oo. ooo o.o ooo o.. ooo ooo ooo',
+  'o.o oo. ..o .oo o.o oo. ooo ..o ooo o.o',
+  'o.o .o. .o. ..o ooo ..o o.o .o. o.o ooo',
+  'ooo ooo ooo ooo ..o oo. ooo .o. ooo ..o',
+]
+const COARSE_YEAR = picture(...spell(COARSE_NUMBERS, String(YEAR).slice(-2)).flatMap(row => Array<string>(2).fill([...row].map(dot => dot.repeat(2)).join(''))))
+/** The last two as well, on a band as high as they are, or they would come out in pieces. Where they can't be read they are only two lumps of gold. */
+const coarseYear = (x: number, y: number): void => {
+  const top = 8 * Math.round((y - 4) / 8) - 8
+  r(x, top, 24, y - top, ink('k'))
+  if (paint.isCoarsest) [4, 14].forEach(q => r(x + q, top, 6, 4, GOLD))
+  else COARSE_YEAR(x + 5, top)
+}
+const withCoarse = (one: Hat, coarse: Hat['draw']): Hat => ({ ...one, draw: orCoarse(one.draw, coarse) })
+/** Has something drawn in a simpler way where there is no room for the finer one. */
+const orCoarse =
+  <A extends readonly number[]>(draw: (...at: A) => void, coarse: (...at: A) => void) =>
+  (...at: A): void =>
+    (paint.isCoarse ? coarse : draw)(...at)
+
 export const HATS: Record<string, Hat> = {
   chef: hat(
     'Chef’s hat',
@@ -913,6 +983,57 @@ export const HATS: Record<string, Hat> = {
     ],
     ['......kWWk', '..kWWkkWW.', 'kWWkkW....', 'kkWWkkWWkk', 'kkkkkkkkkk', 'kWWWWkWWWk', 'kkkkkkkkkk'],
   ),
+  year: withCoarse(hat('New Year headband', 0, 1, yearBand(YEAR), smallYearBand(YEAR).map(row => row.slice(2, 11)), { back: yearBand(YEAR).map(row => [...row].reverse().join('')) }), coarseYear),
+  clock: hat(
+    'Alarm clock',
+    6,
+    1,
+    [
+      '.rr......rr.',
+      'rr.oooooo.rr',
+      '..oWWWkWWo..',
+      '.oWWkWkWWWo.',
+      '.oWWWkkWWWo.',
+      '.oWWWWkWWWo.',
+      '.oWWWWWWWWo.',
+      '..oWWWWWWo..',
+      '...oooooo...',
+      '..o......o..',
+    ],
+    ['rr......rr', 'r.oooooo.r', '.oWkWkWWo.', '.oWWkkWWo.', '.oWWWWWWo.', '..oooooo..', '.o......o.'],
+    { back: { W: 'o', k: 'o' } },
+  ),
+  nightcap: { name: 'Nightcap', icon: small(['..bbbbb...', '.bbbbbbbb.', 'bbbbbbbbb.', 'bWWWWWWWWW', 'WW........', 'WW........']), draw: nightcapOn },
+  curlers: hat(
+    'Hair curlers',
+    1,
+    1,
+    [
+      '.......cccccccc.......',
+      '.......CcCcCcCc.......',
+      '.......cccccccc.......',
+      '.cccccc.cccccc.cccccc.',
+      'cCcCcCc.CcCcCc.CcCcCcc',
+      'cCcCcCc.CcCcCc.CcCcCcc',
+      '.cccccc.cccccc.cccccc.',
+    ],
+    ['..cccccc..', '..CcCcCc..', '..cccccc..', 'cccc..cccc', 'CcCc..CcCc', 'cccc..cccc'],
+  ),
+  sleepMask: hat(
+    'Sleep mask',
+    0,
+    3,
+    [
+      '...vvvvvvv....vvvvvvv...',
+      '..vvvvvvvvvvvvvvvvvvvv..',
+      'VVvvWvvvWvvvvvvWvvvWvvVV',
+      'VVvvvWWWvvvvvvvvWWWvvvVV',
+      '..vvvvvvvvvvvvvvvvvvvv..',
+      '...vvvvvvv....vvvvvvv...',
+    ],
+    ['.vvv..vvv.', 'vvvvvvvvvv', 'vWvWvvWvWv', 'vvWvvvvWvv', '.vvv..vvv.'],
+    { view: [0, 24, Infinity, 4] },
+  ),
 }
 
 // ---- Clothes ----
@@ -978,6 +1099,10 @@ const STRINGS = picture('WW.WW', '.WWW.', 'WW.WW')
 const TEN = picture('W.WWW', 'W.W.W', 'W.W.W', 'W.WWW')
 const STAR = picture('..o..', 'ooooo', '.ooo.', '.o.o.')
 
+const MOON = picture('.YY', 'YY.', 'YY.', '.YY')
+/** What is on the hood of a onesie, from left to right over his head. */
+const EARS = picture('.TTTT..............TTTT.', 'TThhTT............TThhTT', 'TThhTT............TThhTT', 'TTTTTT............TTTTTT')
+const SPIKES = picture('..o......oo......o..', '.ooo....oooo....ooo.', 'ooooo..oooooo..ooooo')
 /** Something he is inside of: wider than he is, from `left` pixels out to each side. */
 const around = (x: number, y: number, h: number, out: number, draw: (hem: number) => void): void =>
   within(x - out, y + COLLAR, x + 24 + out, y + h + 1, () => draw(y + h))
@@ -1228,6 +1353,19 @@ export const CLOTHES: Record<string, Clothes> = {
     },
     sleeve('r', 'w'),
   ),
+  glitter: clothes(
+    'Glitter jacket',
+    ['OYkWWWWkOO', 'OOkrRRrkYO', 'OOkWWWWkOO', 'YOkWkkWkOY', 'OOkWWWWkOO', 'OYkWkkWkYO'],
+    'O',
+    (at, top) => {
+      allRound(at, [[2, 1], [5, 3], [1, 5], [4, 7], [19, 0], [22, 2], [18, 4], [21, 6]], (x, down) => r(x, top + down, 1, 1, ink('Y')))
+      r(at + 7, top, 10, 20, ink('k'))
+      r(at + 8, top, 8, 20, PAPER)
+      if (dressed.isTied !== true) BOW(at + 8, top)
+      ;[4, 6, 8].forEach(down => r(at + 11.5, top + down, 1, 1, INK))
+    },
+    sleeve('O', 'k'),
+  ),
   hoodie: clothes(
     'Hoodie',
     ['vVVxxxxVVv', 'vvVWVVWVvv', 'vvvWvvWvvv', 'vvvvvvvvvv', 'vvVVVVVVvv', 'vVVVVVVVVv'],
@@ -1351,6 +1489,38 @@ export const CLOTHES: Record<string, Clothes> = {
     },
     sleeve('b', 'w'),
   ),
+  night: clothes(
+    'Moon and stars pyjamas',
+    ['nnxxxxxxnn', 'nYYnnnnnYn', 'nYnnwwnnnn', 'nYYnnnnYYn', 'nnnnwwnnYn', 'nYnnnnnYYn'],
+    'n',
+    (at, top) => {
+      vee(at, top, 8, 2, 'x', 'N')
+      ;[3, 5].forEach(down => r(at + 11, top + down, 2, 1, PAPER))
+      MOON(at + 4, top + 2)
+      allRound(at, [[1, 0], [2, 7], [16, 1], [21, 2], [17, 5], [20, 7], [9, 6]], (x, down) => r(x, top + down, 1, 1, ink('Y')))
+    },
+    sleeve('n', 'N'),
+  ),
+  bear: {
+    name: 'Bear onesie',
+    icon: small(['TT......TT', 'TTTTTTTTTT', 'TTxxxxxxTT', 'TTxixxixTT', 'TTxxxxxxTT', 'TTThhhhTTT', 'TThhhhhhTT']),
+    arm: sleeve('T'),
+    view: HOOD,
+    body: (x, y, h) => {
+      EARS(x, y - 4)
+      hooded(x, y, h, 'T', 'h')
+    },
+  },
+  dino: {
+    name: 'Dinosaur onesie',
+    icon: small(['..o.oo.o..', 'GGGGGGGGGG', 'GGxxxxxxGG', 'GGxixxixGG', 'GGxxxxxxGG', 'GGGLLLLGGG', 'GGLLLLLLGG']),
+    arm: sleeve('G'),
+    view: HOOD,
+    body: (x, y, h) => {
+      SPIKES(x + 2, y - 4)
+      hooded(x, y, h, 'G', 'L')
+    },
+  },
   melon: clothes('Watermelon', ['rrrrrrrrrr', 'rirrrirrir', 'rrrrrrrrrr', 'rrrirrrirr', 'rrrrrrrrrr', 'WWWWWWWWWW', 'gggggggggg'], 'r', (at, top, hem) => {
     allRound(at, [[3, 1], [9, 2], [15, 1], [20, 2], [6, 4], [12, 5], [18, 4]], (x, down) => r(x, top + down, 1, 1, INK))
     r(at - 24, hem - 2, 72, 1, PAPER)
@@ -1519,6 +1689,17 @@ const BIRD = picture('.bbb...', 'bibbb..', 'aabbbb.', '.bwbbbb', '.wwbbbb', '..w
 const STETHOSCOPE = picture('kk..........kk', 'kk..........kk', '.kk........kk.', '..kk......kk..', '...kkkkkkkk...', '......kk......', '......kk......', '.....pppp.....', '.....pppp.....')
 const SNOUT = picture('..cccccc..', '.cccccccc.', 'ccCCccCCcc', 'ccCCccCCcc', '.cccccccc.', '..cccccc..')
 const BEAK = picture('...aaaa...', '.aaaaaaaa.', 'aaaaaaaaaa', 'AAAAAAAAAA', '.AAAAAAAA.')
+/** It is only half blown out. */
+const HORN = picture('..........uu.', '.........u..u', 'ooWWuuWWuu..u', 'ooWWuuWWuu.u.')
+const TEDDY = picture('.TT..TT.', '.TTTTTT.', '.TiTTiT.', '.ThiihT.', '..TTTT..', '.TThhTT.', 'TTThhTTT', '.TTTTTT.', '.TT..TT.')
+const SPARKLER = picture('...a...', '.a.o.a.', '..oYo..', 'aoYWYoa', '..oYo..', '.a.o.a.', '...a...', '...y...', '...y...', '...y...')
+const COARSE_TEDDY = picture('TT..TT', 'TT..TT', 'TTTTTT', 'TTTTTT', 'TThhTT', 'TThhTT', 'TTTTTT', 'TTTTTT')
+/** Only its spark: with a stick under it, it would be a cross. */
+const coarseSparkler = (x: number, y: number): void => {
+  const thick = paint.isCoarsest ? 4 : 2
+  r(x + 2, y - thick * 3, 2, thick * 3, GOLD)
+  r(x, y - thick * 2, 6, thick, GOLD)
+}
 /** The same on either side of him, spelled out as it is on the left, `across` wide and from `up` rows under the top of his head. */
 const pair = (across: number, up: number, ...rows: readonly string[]): ((x: number, y: number) => void) => {
   const [left, right] = [picture(...rows), picture(...rows.map(row => [...row].reverse().join('')))]
@@ -1755,6 +1936,25 @@ export const ACCESSORIES: Record<string, Accessory> = {
     isOnMouth: true,
     face: (left, y, gap) => BEAK(nose(left, gap) - 5, y + 3),
   },
+  horn: {
+    name: 'Party horn',
+    icon: small(['.......uu.', '......u..u', 'ooWWuuW..u', 'ooWWuuW.u.']),
+    isOnMouth: true,
+    // By his right eye, so that it never goes further past his side.
+    face: (left, y, gap) => HORN(left + gap - 7, y + 3),
+  },
+  teddy: {
+    name: 'Teddy',
+    icon: small(['TT....TT', 'TTTTTTTT', 'TTiTTiTT', 'TThiihTT', '.TTTTTT.', 'TTThhTTT', 'TTThhTTT']),
+    view: [2, 24, Infinity],
+    over: orCoarse((x, _, floor) => TEDDY(x - 6, floor - 9), (x, _, floor) => COARSE_TEDDY(x - 6, floor - 8)),
+  },
+  sparkler: {
+    name: 'Sparkler',
+    icon: small(['...a...', '.a.Y.a.', '..YWY..', 'aYWWWYa', '..YWY..', '.a.y.a.', '...y...']),
+    view: [2, 24, Infinity],
+    over: orCoarse((x, _, floor) => SPARKLER(x - 6, floor - 10), (x, _, floor) => coarseSparkler(x - 6, floor - 4)),
+  },
 }
 
 // ---- One thing on another ----
@@ -1762,7 +1962,7 @@ export const ACCESSORIES: Record<string, Accessory> = {
 const REDS = ['robe', 'gift', 'christmas', 'santa', 'varsity', 'strawberry', 'melon', 'hero']
 const YELLOWS = ['bee', 'raincoat', 'duckling']
 const BLUES = ['dungarees', 'apron', 'football']
-const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin']
+const DARKS = ['suit', 'gown', 'tuxedo', 'skeleton', 'penguin', 'night']
 const [DARK_RED, DARK_BLUE, DARK_GOLD] = ['#7a1a26', '#26344f', '#8f5d3b'] as const
 /** What melts into which clothes, and under which hats, and the color of the thin line around it then. */
 const LINED: Readonly<Record<string, readonly (readonly [color: string, on: readonly string[], under?: readonly string[]])[]>> = {

@@ -1,16 +1,16 @@
 import type { On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import type { Act, Cut, Doing, Shell } from '../types'
 import { ROUND } from './cases'
 import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, isSittingStill, move, PAUSE_FOR, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { register } from './register'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
 
-const MANY = { timeoutMs: 30_000 }
 const [CLAY, RED, BLUE, GRAY, GREEN, GOLD, LINE, DARK] = ['#d97757', '#c8323c', '#6aabf1', '#7f958a', '#5fd38a', '#f2bd4b', '#9aa8a0', '#1f1e1d'] as const
 
 // ---- What he looks like ----
@@ -65,7 +65,7 @@ const hasCap = (parts: readonly Part[]): boolean => parts.some(([, , w, h, color
 /** The little terminal's screen, and nothing else, is 19 by 15. */
 const hasTerminal = (parts: readonly Part[]): boolean => parts.some(([, , w, , color]) => w === 19 && color === '#0c0c0c')
 
-test('every frame of these cases stays inside his space and small enough to draw', MANY, () => {
+test('every frame of these cases stays inside his space and small enough to draw', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const scene of ['stuck', 'lost', 'spent', 'sleep'] as const) {
       for (let t = 0; t < 500; t += 1.5) {
@@ -93,7 +93,7 @@ test('every frame of these cases stays inside his space and small enough to draw
   }
 })
 
-test('none of them ever jumps, however long it lasts', MANY, () => {
+test('none of them ever jumps, however long it lasts', () => {
   const steady = (doing: Doing, tenths: number, most: number): void => {
     const { live, play } = film(doing)
     let before = play(20)
@@ -118,7 +118,7 @@ test('none of them ever jumps, however long it lasts', MANY, () => {
 })
 
 const AT_DESK = ['command', 'reply', 'code', 'read', 'web', 'team', 'think', 'pause'] as const
-test('the signal slides over whatever was on his screen, gets through, and the next thing slides over it', MANY, () => {
+test('the signal slides over whatever was on his screen, gets through, and the next thing slides over it', () => {
   AT_DESK.forEach((from, i) => {
     const to = AT_DESK[(i + 1) % 7] ?? 'reply'
     const computer = i % COMPUTERS
@@ -346,6 +346,68 @@ test('a command still running keeps a little terminal on beside him, once he has
   }
 })
 
+test('a command that ends while he is at his desk shows how it went once he is up, if that is not long after', () => {
+  /** What there is to see of it from now on, for so long: its sign at its largest, and in how many frames. */
+  const shows = ({ live, play }: ReturnType<typeof film>, tenths: number): { green: number; cross: number; seen: number } => {
+    let [green, cross, seen] = [0, 0, 0]
+    play(tenths, parts => {
+      if (!hasTerminal(parts)) return
+      expect(isInside(parts, WIDTH)).toBe(true)
+      // Never beside his own computer.
+      expect(parts.some(([, , w]) => w >= 36)).toBe(false)
+      const its = parts.filter(([x]) => x > 74)
+      seen += 1
+      if (live.leftOn?.over === undefined) return
+      green = Math.max(green, count(its, GREEN))
+      cross = Math.max(cross, count(its, RED))
+    })
+    return { green, cross, seen }
+  }
+  for (const how of ['completed', 'failed'] as const) {
+    const him = film(at('command', { shell: 'running' }))
+    him.play(60)
+    him.tell(at('reply', { shell: how }))
+    him.play(40, parts => expect(hasTerminal(parts)).toBe(false))
+    him.tell(at('done', { shell: how }))
+    const { green, cross, seen } = shows(him, 80)
+    expect([how, green > 8, cross > 8, seen > 30 && seen < 75]).toEqual([how, how === 'completed', how === 'failed', true])
+    // Once is enough.
+    expect([how, him.live.leftOn, shows(him, 300).seen]).toEqual([how, undefined, 0])
+    // Off to his desk again as it is on its way up, he sees it before he sits down, and before it comes he sees it the next time.
+    for (const isThere of [true, false]) {
+      const busy = film(at('command', { shell: 'running' }))
+      busy.play(60)
+      busy.tell(at('reply', { shell: how }))
+      busy.tell(at('idle', { shell: how }))
+      for (let i = 0; i < 60 && (isThere ? busy.live.leftOn === undefined : busy.live.scene !== 'idle'); i++) busy.play(1)
+      busy.tell(at('read', { shell: how }))
+      const first = shows(busy, 30)
+      expect([how, isThere, busy.live.scene, first.green > 8 || first.cross > 8]).toEqual([how, isThere, 'read', isThere])
+      busy.tell(at('idle', { shell: how }))
+      const next = shows(busy, 60)
+      expect([how, isThere, next.green > 8, next.cross > 8]).toEqual([how, isThere, !isThere && how === 'completed', !isThere && how === 'failed'])
+    }
+  }
+  // Long after it, nobody would know what that is about. One that was only stopped has nothing to show, nor has one if another is still running.
+  for (const [how, tenths] of [['completed', 120], ['stopped', 20]] as const) {
+    const him = film(at('command', { shell: 'running' }))
+    him.play(60)
+    him.tell(at('reply', { shell: how }))
+    him.play(tenths)
+    him.tell(at('done', { shell: how }))
+    expect([how, shows(him, 200).seen]).toEqual([how, 0])
+  }
+  const him = film(at('command', { shell: 'running' }))
+  him.play(60)
+  him.tell(at('command', { shell: 'failed' }))
+  him.play(10)
+  him.tell(at('command', { shell: 'running' }))
+  him.play(10)
+  him.tell(at('done', { shell: 'running' }))
+  const { cross, seen } = shows(him, 100)
+  expect([cross, seen > 200, him.live.leftOn?.how]).toEqual([0, true, 'running'])
+})
+
 test('the little terminal sinks away on its own when he has nothing else to do, and comes back for another command', () => {
   const { live, tell, play } = film(at('idle', { shell: 'running' }))
   play(20)
@@ -380,7 +442,7 @@ const isHappy = (parts: readonly Part[]): boolean => parts.filter(([, , w, h, co
 /** The most of him and the laptop that changes at once, as he lands on it. */
 const A_LANDING = 660
 
-test('compacting, he presses batch after batch without a seam, and only that', MANY, () => {
+test('compacting, he presses batch after batch without a seam, and only that', () => {
   const { live, tell, play } = film(at('idle'))
   let before = play(20)
   let highest = 0
@@ -409,7 +471,7 @@ test('compacting, he presses batch after batch without a seam, and only that', M
   expect(seen.size).toBe(100)
 })
 
-test('whenever the compaction is over he makes one last press, smiles if it worked, and gets off', MANY, () => {
+test('whenever the compaction is over he makes one last press, smiles if it worked, and gets off', () => {
   for (const isCompacted of [true, false]) {
     let longest = 0
     for (let when = 0; when < 13 + ROUND; when += 3) {
@@ -424,7 +486,8 @@ test('whenever the compaction is over he makes one last press, smiles if it work
       let wasFlat = started >= 10 && started < 15
       tell(at('idle', { isCompacted }))
       play(95, parts => {
-        const jump = differenceOf(before, parts, WIDTH)
+        // Once he passes the time there is no last picture to go by any more.
+        const jump = live.idle === undefined ? differenceOf(before, parts, WIDTH) : 0
         expect([when, frames, jump, jump <= A_LANDING]).toEqual([when, frames, jump, true])
         scenes.add(live.scene)
         if (live.scene === 'compact') frames += 1
@@ -448,7 +511,7 @@ test('whenever the compaction is over he makes one last press, smiles if it work
   }
 })
 
-test('with something else to do he is off it within about a second, wherever he was, and without a snap', MANY, () => {
+test('with something else to do he is off it within about a second, wherever he was, and without a snap', () => {
   let longest = 0
   for (const to of ['ponder', 'think', 'command'] as const) {
     for (let when = to === 'think' ? 1 : 0; when < 13 + ROUND; when += 3) {
@@ -475,7 +538,7 @@ test('with something else to do he is off it within about a second, wherever he 
   expect([longest, longest <= 39]).toEqual([longest, true])
 })
 
-test('from his desk he ducks and pops up on the laptop, and goes back to the same computer in the same way', MANY, () => {
+test('from his desk he ducks and pops up on the laptop, and goes back to the same computer in the same way', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const from of computer % 2 === 0 ? (['command', 'stuck'] as const) : (['think', 'team'] as const)) {
       const { live, tell, play } = film(at(from, { computer, task: 'code', helpers: [0, 1] }), 2)
@@ -1011,6 +1074,28 @@ test('a command that is stopped, forgotten or not his own does not leave the ter
   expect(shell()).toBe('stopped')
 })
 
+test('a command that an agent left running is not his either once it is on the list', async ($, on) => {
+  const { ask, runs, stops, ends, clock, last } = session($, on)
+  const t1 = await ask()
+  // Its note goes to that agent, so he would never hear how it went.
+  await runs('Bash', { backgroundTaskId: 'a9' }, 'a')
+  const before = last()?.shell
+  await stops({ id: 'a9', type: 'shell', status: 'running' })
+  await ends(t1)
+  expect(last()?.shell).toBe(before)
+  // One of his own beside it still counts, and only that.
+  const t2 = await ask()
+  await runs('Bash', { backgroundTaskId: 'b9' })
+  await stops({ id: 'a9', type: 'shell', status: 'running' }, { id: 'b9', type: 'shell', status: 'running' })
+  await ends(t2)
+  expect(last()?.shell).toBe('running')
+  await ask('task-notification', report('b9', 'completed'))
+  expect(last()?.shell).toBe('completed')
+  await stops()
+  await clock.advance(10_000)
+  expect(last()?.shell).toBe('completed')
+})
+
 test('usage runs out with agents and a command in the background: the agents first, then the nightcap', async ($, on) => {
   const { ask, runs, arrives, ends, clock, act, acts, last, has } = session($, on)
   const t1 = await ask()
@@ -1029,7 +1114,10 @@ test('usage runs out with agents and a command in the background: the agents fir
   // Drawn for real, all of it at once.
   const { live, tell, play } = film({ ...at('team', { helpers: [0, 1], shell: 'running' }) }, 2)
   play(60)
-  tell({ ...at('team'), ...last() })
+  // Which of the things he does out of usage it is this time doesn't matter here.
+  const { spent } = last() ?? {}
+  if (spent === undefined) throw new Error('nobody said why')
+  tell({ ...at('team'), ...last(), spent: { ...spent, how: 'nightcap' } })
   play(80, parts => expect(isInside(parts, WIDTH + 2 * HELPER_WIDTH)).toBe(true))
   expect([live.scene, live.helpers, hasCap(play(1)), hasTerminal(play(1))]).toEqual(['spent', [], true, true])
 })
@@ -1096,7 +1184,8 @@ test('before he has sat down he compacts on his feet, and nothing keeps him on i
   expect(act()).toBe('compact')
   await end({ skip: 'limit' })
   expect(act()).toBe('spent')
-  // Lost connection first, and then a compaction that never says that it is over.
+  // Lost connection first, and then a compaction that never says that it is over. There is usage again by now.
+  has([])
   const t2 = await ask()
   await fails()
   await fails()
@@ -1108,7 +1197,7 @@ test('before he has sat down he compacts on his feet, and nothing keeps him on i
 })
 
 test('all of it is really drawn on the message box, moving or not', async ($, on) => {
-  const { ask, fails, runs, ends, has, clock } = session($, on)
+  const { ask, fails, runs, ends, has, clock, last } = session($, on)
   const ui = await $.ui.mount({
     plugin: 'busy-clawd',
     component: 'BesidePrompt',
@@ -1123,6 +1212,7 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     return (await ui.findAll({ type: 'Box', in: 'clawd-0' })).map(box => (box as { props?: { backgroundColor?: unknown } }).props?.backgroundColor)
   }
   const number = async (color: string): Promise<number> => (await colors()).filter(other => other === color).length
+  const ways = new Set<string | undefined>()
   for (const isReduced of [false, true]) {
     await ui.setMotionReduced(isReduced)
     const t1 = await ask()
@@ -1132,11 +1222,16 @@ test('all of it is really drawn on the message box, moving or not', async ($, on
     await runs('Bash', { backgroundTaskId: 'b1' })
     has([{ kind: 'five_hour', percentUsed: 100 }])
     await ends(t1, 'error', 'rate_limit')
-    // Four pieces of the cap are blue, and the prompt of the little terminal is green.
+    // Four pieces of the cap are blue, and the prompt of the little terminal is green. The other time he sleeps at his desk,
+    // with a page of letters on his screen.
     const now = await colors()
-    expect([isReduced, now.filter(color => color === BLUE).length, now.includes(GREEN)]).toEqual([isReduced, 4, true])
+    const how = last()?.spent?.how
+    ways.add(how)
+    const isCapped = how === 'nightcap'
+    expect([isReduced, how, now.filter(color => color === BLUE).length, now.includes(GREEN), now.filter(color => color === DARK).length > 20]).toEqual([isReduced, how, isCapped ? 4 : 0, isCapped, !isCapped])
     await clock.advance(60_000)
   }
+  expect([...ways].sort()).toEqual(['nightcap', 'slump'])
   await ui.unmount()
 })
 

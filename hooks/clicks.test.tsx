@@ -1,11 +1,12 @@
 import type { ClientPointerEvent, On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, FINISH, FRAMES_PER_TICK, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { INSET } from './pixels'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part, Scene } from './scenes'
@@ -152,8 +153,8 @@ test('clicked while he stands about, he smiles and waves for one to two seconds,
   expect(isGreeting(him.live)).toBe(false)
 })
 
-const SMILERS = ['Waves', 'Meets a butterfly', 'Watches a sprout grow']
-test('clicked during any of his idles, he only smiles, and the idle goes on undisturbed', { timeoutMs: 30_000 }, () => {
+const SMILERS = ['Waves', 'Meets a butterfly', 'Watches a sprout grow', 'Moonwalks']
+test('clicked during any of his idles, he only smiles, and the idle goes on undisturbed', () => {
   IDLES.forEach(({ name, lasts }, which) => {
     // In two of them his face is out of sight for a while, so his smile comes when it shows again.
     const isHiding = name === 'Turns round' || name === 'Hides, then peeks'
@@ -192,7 +193,7 @@ test('clicked while he ponders, he smiles and waves under his thought, which goe
   expect(same(seen.at(-1), twin.now())).toBe(true)
 })
 
-test('clicked at any desk he looks straight out and smiles for about a second, hands still, and his screen carries on', { timeoutMs: 30_000 }, () => {
+test('clicked at any desk he looks straight out and smiles for about a second, hands still, and his screen carries on', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const act of DESK) {
       const [him, twin] = [actor(calm(begin(doing(act, [], computer)))), actor(calm(begin(doing(act, [], computer))))]
@@ -385,7 +386,7 @@ const course = ({ wanted, lids, helpers }: Live): string => JSON.stringify([want
 /** What he goes on to do. He finishes a movement first, and clicked he may be in another one, so it may come that much sooner or later. */
 const turning = ({ scene, computer, idle }: Live): string => JSON.stringify([scene, computer, idle !== undefined && idle.away === undefined])
 
-test('however often he and the minis are clicked, every scene, idle and celebration still comes, no later than one movement takes', { timeoutMs: 30_000 }, () => {
+test('however often he and the minis are clicked, every scene, idle and celebration still comes, no later than one movement takes', () => {
   const news: [number, Doing][] = [
     [200, doing('ponder', [], 1)], [260, doing('command', [], 1)], [400, doing('think', [], 1)], [430, doing('reply', [], 1)],
     [520, doing('team', [0, 1], 1)], [700, doing('team', [0, 1, 2], 1)], [760, doing('team', [1, 2], 1)], [900, doing('reply', [], 1)],
@@ -417,7 +418,7 @@ test('however often he and the minis are clicked, every scene, idle and celebrat
   }
 })
 
-test('when work starts partway through, his arm is down within three frames and he goes at the same moment', { timeoutMs: 30_000 }, () => {
+test('when work starts partway through, his arm is down within three frames and he goes at the same moment', () => {
   for (const [from, to] of [['idle', 'ponder'], ['idle', 'team'], ['ponder', 'command'], ['think', 'reply'], ['command', 'think']] as const) {
     for (const after of [1, 2, 3, 6, 10, 15, 22, 30, 38, 46, 49]) {
       const [him, twin] = [actor(calm(begin(doing(from)))), actor(calm(begin(doing(from))))]
@@ -607,7 +608,7 @@ test('with motion turned down, he and the minis only smile, for a second, right 
   expect([0, 1].map(place => seen.filter(parts => isMiniSmiling(miniParts(parts, place, 2))).length)).toEqual([0, SECOND])
 })
 
-test('compacting, he lands and catches his breath before he smiles, sitting on his laptop, and the presses never wait for it', { timeoutMs: 30_000 }, () => {
+test('compacting, he lands and catches his breath before he smiles, sitting on his laptop, and the presses never wait for it', () => {
   for (let from = 90; from < 230; from += 5) {
     const [him, alone] = [actor(calm(begin(doing('compact')))), actor(calm(begin(doing('compact'))))]
     him.skip(from)
@@ -658,7 +659,7 @@ test('out of usage he smiles over his cocoa, and woken he waves with his nightca
   expect([seen.every(has), Math.min(...seen.map(armOf)) <= 29, snoring.live.scene, snoring.live.cocoa]).toEqual([true, true, 'spent', 1])
 })
 
-test('with everyone waving at once it all stays inside its space and small enough to draw', { timeoutMs: 30_000 }, () => {
+test('with everyone waving at once it all stays inside its space and small enough to draw', () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     for (const act of WORK) {
       const crowd = actor(calm(begin(doing(act, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], computer))), MOST_HELPERS)
@@ -755,7 +756,7 @@ test('a press is felt without the fraction of a cell too', async ($, on) => {
   await ui.unmount()
 })
 
-test('a real press on any of several minis makes that one wave and no other, and a press on his computer is for him', { timeoutMs: 30_000 }, async ($, on) => {
+test('a real press on any of several minis makes that one wave and no other, and a press on his computer is for him', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(beside(150))
   const room = MOST_HELPERS

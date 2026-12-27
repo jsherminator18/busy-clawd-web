@@ -1,105 +1,24 @@
-import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, On, Register } from 'claude-code'
 
-import type { Act, Cut, Doing, Mail, OwnWork, ScreenAct, Shell, Stage } from '../types'
-import { actForTool, FOLLOWED, TO_SESSION } from './acts'
-import { nextArrival } from './arrivals'
-import { lookAfterReload, lookAgain, wornNow } from './closet'
-import { LOOKS, nextLook, PAUSE_FOR } from './motion'
-import { COMPUTERS, HEIGHT, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
+import { actForTool, FOLLOWED, STARTS_AGENTS, TO_SESSION } from './acts'
+import type { JobKind } from './aside'
+import { classicNow, goFirst, keepClassic } from './classic'
+import { lookAtLastArrival } from './entrance'
+import { comeBack, fall, isComingBack } from './falls'
+import { mindNow, pickUp, report, reportSoon, tell } from './head'
+import { checkUsage, HOW_CUT, recount, sent, takeOver, waitForUsage, welcome } from './lookups'
+import { isTimeAsked } from './mind'
+import { lookAtFirst, lookAtPicked } from './settings'
+import { abovePrompt, besidePrompt, hisRowLast, isReadOut } from './spots'
+import { COMES, NO_PLACE, NOWHERE, READ_OUT, STAYS_AWAY, terminal, TYPE_IT } from './terminal'
+import { lookAtLast } from './usage'
 import { hangWardrobe, openWardrobe } from './window'
 
-const START: Doing = { act: 'idle', task: null, computer: 0, helpers: [], born: 0 }
-const crew = atom({ plugin: 'busy-clawd', key: 'crew' } as const, START)
-const FIRST: Stage = { take: 0, isOff: false }
-const stage = atom({ plugin: 'busy-clawd', key: 'stage' } as const, FIRST)
+/**
+ * What he hears of Claude Code, put in his own words. Nothing is decided in here: `report` takes it to the mind, and what he
+ * makes of it is in `mind.ts`. What is looked at in each of these, and what never is, is said where he hears it.
+ */
 
-/** Columns kept free at the message box's left end, where the app says `5 subagents working`. */
-const WORDS = 30
-/** How many helpers fit to his left without coming near those words. */
-const roomFor = (floatColumns: number, gutter: number): number => {
-  const messageBox = floatColumns - 2 * gutter - 3
-  const free = messageBox - WORDS - WIDTH / PER_COLUMN - 2
-
-  return Math.max(0, Math.min(MOST_HELPERS, Math.floor(free / (HELPER_WIDTH / PER_COLUMN))))
-}
-
-/** What the main conversation is doing; `team` only while it waits on its agents with nothing of its own to do. */
-let main: Act = 'idle'
-let isInTurn = false
-/** Whether he has sat down to work yet in this response. Until then he thinks on his feet. */
-let isAtDesk = false
-/** Whether the next response only carries on after an agent reported back, rather than answering a new message. */
-let isCarryingOn = false
-/** When the last response ended, and whether it was cut short. */
-let endedAt = Number.NEGATIVE_INFINITY
-let wasCutShort = false
-/** A new response this soon after the last one was already waiting to cut in, in milliseconds: nobody types that fast. */
-const CUTS_IN = 2500
-/** Whether a new message interrupts what he was doing, or follows an interruption he is still sitting at his desk after. */
-const isInterrupting = (now: number): boolean => now - endedAt < (wasCutShort ? PAUSE_FOR * 100 : CUTS_IN)
-const thinking = (): Act => (isAtDesk ? 'think' : 'ponder')
-/** The last work he did himself, kept from one response to the next. Watching his agents isn't any. */
-let task: OwnWork | null = START.task
-let computer = START.computer
-let born = START.born
-/** The main conversation's tools that are still running, as far as he knows, oldest first, and what it is writing or thinking meanwhile. */
-const running = new Map<string, Act>()
-let streaming: Act | undefined
-/** What is left for him when something ends: a tool of his own first, then what he is writing, and only then his agents. */
-const whatIsLeft = (): Act => {
-  const tools = [...running.values()]
-
-  return tools.findLast(act => act !== 'team') ?? streaming ?? tools.at(-1) ?? (isInTurn ? thinking() : working.size > 0 ? 'team' : 'idle')
-}
-/** The agents now working, and the number each was given, which it keeps if it is woken again. */
-const working = new Set<string>()
-const numbers = new Map<string, number>()
-/** Which of the five looks each agent goes by, by its number, and those whose helper may still be there though they have no work. */
-const looks = new Map<number, number>()
-const lingering = new Map<number, Timer>()
-/** About how long a helper takes to leave: one that is done, one whose work came to nothing, and one that only came for a message. In milliseconds. */
-const LEAVES = 1700
-const GIVES_OUT = 3200
-const VISITS = 6000
-/** Gives an agent the look it had, or else the first that nobody there has. It keeps it for as long as it is there. */
-const giveLook = (number: number): void => {
-  const atWork = [...working].map(id => numbers.get(id) ?? 0)
-  const had = looks.get(number)
-  if (had !== undefined && (atWork.includes(number) || lingering.has(number))) return
-  const looksOf = (all: readonly number[]): number[] => all.map(other => looks.get(other) ?? 0)
-  // The latest last, and those that are long gone are forgotten.
-  looks.delete(number)
-  looks.set(number, nextLook(looksOf(atWork), looksOf([...lingering.keys()].filter(other => !atWork.includes(other))), had))
-  const gone = [...looks.keys()].filter(other => other !== number && !lingering.has(other) && !atWork.includes(other))
-  gone.slice(0, Math.max(0, gone.length - REMEMBERED)).forEach(other => looks.delete(other))
-}
-const stopLingering = (number: number): void => {
-  lingering.get(number)?.cancel()
-  lingering.delete(number)
-}
-/** Its helper is still there for a while, and so its look is taken. Only the last few can matter. */
-function linger($: EngineInterface, number: number, ms: number): void {
-  stopLingering(number)
-  lingering.set(number, $.clock.after(ms, () => lingering.delete(number)))
-  if (lingering.size > LOOKS) stopLingering([...lingering.keys()][0] ?? number)
-}
-/** How many starts and ends of each were heard. */
-const heard = new Map<string, number>()
-const hears = (id: string): void => void heard.set(id, (heard.get(id) ?? 0) + 1)
-/** The latest of them that didn't finish, by number, and how each ended. The older ones are long out of sight. */
-const cut = new Map<number, Cut>()
-const REMEMBERED = 24
-const HOW_CUT: Readonly<Record<string, Cut>> = { error: 'failed', refusal: 'failed', failed: 'failed', aborted: 'stopped', killed: 'stopped' }
-
-/** The latest messages, and how many of them are kept. */
-let mail: readonly Mail[] = []
-const KEPT = 8
-/** How many messages are on their way out, and the agents that began to work meanwhile: one of them may bring back a mini that only comes with it. */
-let sending = 0
-const woken = new Set<string>()
-/** Whether the next response answers a letter from another session. */
-let isByLetter = false
 /**
  * What Claude Code puts around a message that another session's Claude wrote. A note from an agent of his own comes in the
  * same way but for this first word, which is all that is looked at.
@@ -108,302 +27,82 @@ const LETTER = /^[^<]*<cross-session-message\b/
 /** What `TO_SESSION` says at the end of its answer when the message didn't get there. */
 const NOT_THERE = /\(delivery: undelivered\b/
 
-/** Set while a wait goes on: for a failed request to go through after all, or to be sure that something has arrived. */
-type Timer = ReturnType<EngineInterface['clock']['after']>
-let failing: Timer | undefined
-let arriving: Timer | undefined
-/** Whether a request of his is out, whether he can't get through with it, and what Claude Code said ended the response. */
-let isAsking = false
-let isStuck = false
-let failure: string | undefined
-/** One failed try is often put right by the next, so he only minds a second in a row, or when nothing has arrived this much later. */
-const HICCUP = 8000
-/** A new try and an answer look the same as they start, but a try that failed is reported within this time. */
-const REPORTED = 500
-/** Whether his account's usage has run out, until the next message. */
-let isSpent = false
-/** The compactions of his own conversation now going on, and whether the last one worked. */
-const compactions = new Set<object>()
-let isCompacted: boolean | undefined
-/** How full a window of it is when it has run out, in percent, give or take the rounding. */
-const FULL = 99
-
-/** His commands still running in the background, by id, and how the last of them went once none is. */
-const shells = new Set<string>()
-let shell: Shell | undefined
-/** Forgets a command that never said it was over, this long after it was last known to be running. */
-let forgetting: Timer | undefined
-const SURE_FOR = 2 * 60 * 60_000
-/** How long the note about one that is no longer listed may take, in milliseconds. */
-const NOTED = 10_000
 /**
  * What Claude Code notes when something in the background ends: its id and its status are all that is read, and they
  * come before anything that anyone wrote.
  */
 const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
+/** The top of a note that only has news of something that goes on, such as a new line from a watch: there is no status in it. */
+const NEWS = /<task-id>[\w-]+<\/task-id>(?:\s*<(?!status\b)([\w-]+)>[^<]*<\/\1>)*?\s*<summary>/
+
+/** What there is of what he follows in Claude Code's list of all that runs in the background. */
+const KINDS: Readonly<Record<string, JobKind>> = { shell: 'command' }
+/** Who wants something, if it isn't somebody who has written it here. */
+const WHO: Readonly<Record<string, 'note' | 'agent' | 'schedule'>> = { 'task-notification': 'note', peer: 'agent', 'scheduled-trigger': 'schedule' }
+/** Why a response ended in an error, as far as that matters to him. */
+const WHY: Readonly<Record<string, 'noAnswer' | 'noUsage'>> = { overloaded: 'noAnswer', server_error: 'noAnswer', rate_limit: 'noUsage', billing_error: 'noUsage' }
+
+/** `/clawd`, which opens his wardrobe at once, whatever Claude is doing. He gets by without it, if it can't be had: someone may have a command of their own by that name. */
+let hasCommand = false
+async function addCommand($: EngineInterface): Promise<void> {
+  await $.command.register({ name: 'clawd', description: 'Open Clawd’s wardrobe', immediate: true })
+  hasCommand = true
+}
+
+/** What `/clawd` answers in the classic layout. Nothing, if it is to open his wardrobe: that is of no use where he never comes. */
+async function answerInClassic($: EngineInterface, typed: string): Promise<string | undefined> {
+  if (await isReadOut($)) return READ_OUT
+  const word = typed.trim().toLowerCase()
+  if (word === 'on' || word === 'off') await keepClassic($, word)
+
+  return word === 'on' ? COMES : word === 'off' ? STAYS_AWAY : (await classicNow($)) === 'on' ? undefined : NO_PLACE
+}
+
+/** A narrow terminal opens nothing that wasn't typed for, so there he says what to type. */
+async function answerRightClick($: EngineInterface): Promise<void> {
+  if (!(await openWardrobe($)) && terminal.isHere) $.ui.toast(TYPE_IT)
+}
 
 /**
- * The app takes his drawing away when it is too slow to load or to answer, such as on a very busy computer, and leaves an
- * error in its place. He steps out instead, and comes back after this long, in milliseconds: longer each time it goes wrong
- * again, up to the last of these. After so many times in a row he waits for the next message.
+ * Comes just before the end of a response that was interrupted, and says how. Claude Code only knows it from 2.1.335 on, and
+ * before that a mod that asks for it as it loads isn't loaded at all. So it is asked for later, which an older one turns down.
  */
-const COMES_BACK = [1500, 4000, 10_000, 30_000, 60_000] as const
-const MOST_FALLS = 15
-/** After this long without any trouble, the next time counts as the first again. */
-const WELL = 3 * 60_000
-let falls = 0
-let fellAt = Number.NEGATIVE_INFINITY
-let comingBack: Timer | undefined
-/** Whether he is away until then. More than one window may say that he failed, all at once. */
-let isAway = false
-const nameOf = ({ take }: Stage): string => `clawd-${take}`
+const hearInterruptions = (on: On): void => {
+  on('classic.Interrupt', ($, e, next) => {
+    if (e.agent_id === undefined && e.reason === 'permission_denied') report($, { is: 'toldNo' })
 
-/** Before any agent has started, he is still writing out what they should do. */
-const actNow = (): Act => {
-  if (compactions.size > 0) return 'compact'
-  if (isSpent && working.size === 0) return 'spent'
-  if (isStuck) return 'stuck'
-
-  return main === 'team' && working.size === 0 ? 'reply' : main
-}
-const now = (): Doing => ({
-  act: actNow(),
-  task,
-  computer,
-  helpers: [...working].filter(id => !woken.has(id)).map(id => numbers.get(id) ?? 0),
-  born,
-  ...(cut.size > 0 && { cut: [...cut].map(([id, how]) => ({ id, how })) }),
-  ...(shell !== undefined && { shell }),
-  ...(isCompacted !== undefined && { isCompacted }),
-  ...(mail.length > 0 && { mail }),
-  ...(looks.size > 0 && { looks: [...looks].map(([id, look]) => ({ id, look })) }),
-})
-/** Tells him what is going on. It is never waited on, so it can't hold up a reply, a tool or an agent. */
-let told = ''
-function tell($: EngineInterface): void {
-  const act = actNow()
-  if (isScreenAct(act)) {
-    if (act !== 'team' && act !== 'stuck') task = act
-    isAtDesk = true
-  } else if (act === 'lost') isAtDesk = true
-  else if (act === 'spent') isAtDesk = false
-  const news = JSON.stringify(now())
-  if (news === told) return
-  told = news
-  // Read as it is written, so whichever write lands last holds the latest.
-  void update($, crew, () => now()).catch(() => {
-    told = ''
-    $.clock.after(1000, () => tell($))
+    return next(e)
   })
 }
-function show($: EngineInterface, act: Act | undefined): void {
-  if (act === undefined) return
-  main = act
-  tell($)
-}
 
-const numberOf = (id: string): number => {
-  const number = numbers.get(id) ?? born++
-  numbers.set(id, number)
-
-  return number
-}
-const join = (id: string): void => {
-  const number = numberOf(id)
-  if (sending > 0 && !working.has(id)) woken.add(id)
-  giveLook(number)
-  working.add(id)
-  stopLingering(number)
-  cut.delete(numbers.get(id) ?? -1)
-  // With anyone working for him he is at his desk, whatever he was doing when they started.
-  isAtDesk = true
-  if (!isInTurn || (running.size > 0 && whatIsLeft() === 'team')) main = 'team'
-  else if (main === 'ponder') main = 'think'
-}
-const leave = ($: EngineInterface, id: string, how?: Cut): void => {
-  if (!working.delete(id)) return
-  linger($, numbers.get(id) ?? 0, how === undefined ? LEAVES : GIVES_OUT)
-  if (how !== undefined) cut.set(numbers.get(id) ?? 0, how)
-  if (cut.size > REMEMBERED) cut.delete([...cut.keys()][0] ?? 0)
-  if (working.size > 0 || main !== 'team') return
-  main = isInTurn ? thinking() : how === 'stopped' && wasCutShort ? 'pause' : 'idle'
-}
-/** Checks the count against the session's own list, for an agent that ended without a word or was already running. */
-async function recount($: EngineInterface): Promise<void> {
-  const before = new Map(heard)
-  for (const { id, status } of await $.agent.list()) {
-    // What was heard of it since is newer than the list, and an end that was heard is an end, whatever is listed.
-    if (heard.get(id) !== before.get(id)) continue
-    // One that waits, such as for an agent of its own, is still in the middle of its turn.
-    if (status === 'running' || status === 'waiting') {
-      if (!heard.has(id)) join(id)
-    } else if (status !== 'pending') leave($, id, HOW_CUT[status])
-  }
-  tell($)
-}
-
-/** Another conversation has taken this one's place: nothing of the last one goes on, but for agents that are on its list as well. */
-function startOver($: EngineInterface): void {
-  running.clear()
-  working.clear()
-  ;[...lingering.keys()].forEach(stopLingering)
-  heard.clear()
-  cut.clear()
-  compactions.clear()
-  stopWaiting()
-  streaming = failure = undefined
-  isInTurn = isAtDesk = isStuck = isAsking = isCarryingOn = isByLetter = wasCutShort = false
-  main = 'idle'
-  // What was told is kept with the last conversation.
-  told = ''
-  void comeBack($).catch(() => undefined)
-  void lookAgain($).catch(() => undefined)
-  void recount($).catch(() => tell($))
-}
-
-/** A message has gone out or come in. He sits down to it, and from then on he thinks at his desk. */
-function post($: EngineInterface, way: Mail['way'], to?: number): void {
-  if (isInTurn) {
-    mail = [...mail, { id: (mail.at(-1)?.id ?? 0) + 1, way, ...(to !== undefined && { to }) }].slice(-KEPT)
-    isAtDesk = true
-    if (main === 'ponder') main = 'think'
-  }
-  tell($)
-}
-/** A message of his went through: to one of his own agents or, if none goes by that id or name, to another session. Without `to` it didn't. */
-async function sent($: EngineInterface, to?: string): Promise<void> {
-  const agents = to === undefined ? [] : await $.agent.list().catch(() => [])
-  const mine = agents.find(({ id }) => id === to) ?? agents.findLast(({ name }) => name === to)
-  sending -= 1
-  if (sending === 0) woken.clear()
-  if (to === undefined) return tell($)
-  const number = mine && numberOf(mine.id)
-  // One that has no work comes back for a moment, to read it.
-  if (number !== undefined && !working.has(mine?.id ?? '')) {
-    giveLook(number)
-    linger($, number, VISITS)
-  }
-  post($, 'out', number)
-}
-
-/** Nothing more to wait for: something has arrived, or the response is over. */
-const stopWaiting = (): void => {
-  failing?.cancel()
-  arriving?.cancel()
-  failing = arriving = undefined
-}
-/** He can't get through. He sits down to it, and from then on he thinks at his desk. */
-function getStuck($: EngineInterface): void {
-  stopWaiting()
-  isStuck = true
-  if (main === 'ponder') main = 'think'
-  tell($)
-}
-/** A request of his has failed, and Claude Code is going to try again. */
-function tryAgain($: EngineInterface): void {
-  arriving?.cancel()
-  arriving = undefined
-  if (failing !== undefined) getStuck($)
-  else if (!isStuck) failing = $.clock.after(HICCUP, () => getStuck($))
-}
-/** Something has arrived, so he can get through and there is usage left. */
-function getThrough($: EngineInterface): void {
-  stopWaiting()
-  if (!isStuck && !isSpent) return
-  isStuck = isSpent = false
-  tell($)
-}
-/** Whether the account really is out of usage: too many requests at once are turned away in the same words. */
-async function checkUsage($: EngineInterface): Promise<void> {
-  const { rateLimits } = await $.session.usage()
-  const at = await $.clock.now()
-  const isOut = rateLimits.some(({ percentUsed, resetsAt }) => percentUsed >= FULL && !(resetsAt !== undefined && Date.parse(resetsAt) <= at))
-  if (!isOut || isInTurn) return
-  isSpent = true
-  tell($)
-}
-
-/** A command of his is known to be running in the background. */
-function leaveRunning($: EngineInterface, ids: readonly string[]): void {
-  ids.forEach(id => shells.add(id))
-  forgetting?.cancel()
-  forgetting = undefined
-  if (shells.size === 0) return
-  shell = 'running'
-  forgetting = $.clock.after(SURE_FOR, () => {
-    ;[...shells].forEach(id => end($, id, 'stopped'))
-  })
-  tell($)
-}
-/** One of them is over. Only the last one shows how it went. */
-function end($: EngineInterface, id: string, how: Shell): void {
-  if (!shells.delete(id) || shells.size > 0) return
-  forgetting?.cancel()
-  forgetting = undefined
-  shell = how
-  tell($)
-}
-
-/** Puts him back, in a new frame. */
-async function comeBack($: EngineInterface): Promise<void> {
-  comingBack?.cancel()
-  comingBack = undefined
-  isAway = false
-  if (!(await read($, stage)).isOff) return
-  await update($, stage, ({ take }) => ({ take: take + 1, isOff: false }))
-}
-/** Takes him out of the picture, and brings him back in a while. */
-async function stepOut($: EngineInterface): Promise<void> {
-  isAway = true
-  const at = await $.clock.now()
-  if (at - fellAt > WELL) falls = 0
-  fellAt = at
-  const wait = falls < MOST_FALLS ? (COMES_BACK[falls] ?? COMES_BACK[4]) : undefined
-  falls += 1
-  comingBack?.cancel()
-  comingBack = wait === undefined ? undefined : $.clock.after(wait, () => void comeBack($).catch(() => undefined))
-  await update($, stage, ({ take }) => ({ take, isOff: true }))
-}
-
-/** Whether he has turned up in this session since its process started. It goes when that does, but not when he is reloaded. */
-const isHere = atom({ plugin: 'busy-clawd', key: 'isHere' } as const, false)
-/** The way he turned up last, in any session, kept so that the next is another. He never waits for it. */
-const LAST_ARRIVAL = 'arrival'
-let lastArrival: unknown
-/** For how long after he is first drawn, in milliseconds, drawing him afresh still has him arrive. */
-const ARRIVES_FOR = 2000
-let arrival: number | undefined
-/** How he is to turn up, if he hasn't yet. */
-async function arrives($: EngineInterface): Promise<number | undefined> {
-  if (await read($, isHere)) return undefined
-  if (arrival === undefined) {
-    arrival = nextArrival(lastArrival)
-    void $.store.set(LAST_ARRIVAL, arrival).catch(() => undefined)
-    // What was drawn is kept and shown again, so it is drawn once more without this.
-    $.clock.after(ARRIVES_FOR, () => void update($, isHere, () => true).catch(() => undefined))
-  }
-
-  return arrival
-}
+/** Which compaction this is, as two may overlap. */
+let round = 0
 
 // No theme is set, so every color, panel and font stays the app's own.
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    try {
+      hearInterruptions(on)
+    } catch {
+      // An older one, where he can't tell a no from an answer.
+    }
+    terminal.isHere = e.surface === 'terminal'
+    // Waited for, or `/clawd` as the first thing anyone types would go to Claude.
+    await addCommand($).catch(() => undefined)
     // First of all, as he may be drawn any moment now.
-    void $.store.get(LAST_ARRIVAL).then(last => { lastArrival = last }).catch(() => undefined)
+    void lookAtLastArrival($).catch(() => undefined)
+    void lookAtLast($).catch(() => undefined)
     // After a reload he picks up where he was, but counts his helpers afresh.
-    const last = await read($, crew)
-    computer = last.computer
-    mail = last.mail ?? []
-    // What an older version left there may still be the bars, which are no work of his.
-    task ??= (last.task as ScreenAct | null) === 'team' ? null : last.task
-    born = Math.max(born, last.born)
+    await pickUp($)
     await recount($).catch(() => undefined)
     // Nothing is left waiting to bring him back after a reload.
     await comeBack($).catch(() => undefined)
-    await lookAfterReload($).catch(() => undefined)
+    // Not waited for: the store may be slow, and the first message waits until this is over.
+    void lookAtFirst($).catch(() => undefined)
     // Whatever he was in the middle of then, such as waiting to get through, is over or will soon be heard of again.
     tell($)
+    // Out of usage he is still asleep, but there may be some by now.
+    if (mindNow().line.spent !== undefined) void checkUsage($).catch(() => waitForUsage($)).catch(() => undefined)
 
     return next(e)
   })
@@ -411,23 +110,21 @@ export const register: Register = on => {
   // `/clear`, `/resume`, a rewind and the like put another conversation in this one's place, and nothing says that it starts.
   on('session.load', async ($, e, next) => {
     const done = await next(e)
-    if (done.skip === undefined) startOver($)
+    if (done.skip === undefined) takeOver($)
 
     return done
   })
 
   // Comes just before the response it starts. Only who sent it matters here, not what it says.
   on('prompt.submit', async ($, e, next) => {
-    const isReport = e.origin.kind === 'task-notification'
-    // Out of usage, or with the conversation being compacted, he has no hands free for a letter.
-    const isFromSession = e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))
-    const isLetter = isFromSession && !isSpent && compactions.size === 0
-    // A note from an agent of his own is still the same job, however it was handed in.
-    if (e.turnId === undefined) [isCarryingOn, isByLetter] = [isReport || (e.origin.kind === 'peer' && !isFromSession), isLetter]
-    if (isReport) for (const [, id = '', , status = ''] of e.text.matchAll(ENDED)) end($, id, status === 'completed' || status === 'failed' ? status : 'stopped')
+    const isLetter = e.origin.kind === 'peer-send-message' || (e.origin.kind === 'peer' && LETTER.test(e.text))
+    const by = isLetter ? 'session' : (WHO[e.origin.kind] ?? 'person')
+    const over = by === 'note' ? [...e.text.matchAll(ENDED)].map(([, id = '', , status = '']) => ({ id, how: status === 'completed' || status === 'failed' ? status : 'stopped' }) as const) : []
+    report($, { is: 'asked', by, over: over.map(({ id }) => id), isOngoing: by === 'note' && over.length === 0 && NEWS.test(e.text), isMeanwhile: e.turnId !== undefined })
+    over.forEach(({ id, how }) => report($, { is: 'over', id, how }))
     if (!isLetter || e.turnId === undefined) return next(e)
     const done = await next(e)
-    if (done.drop === undefined) post($, 'in')
+    if (done.drop === undefined) report($, { is: 'letter', way: 'in' })
 
     return done
   })
@@ -435,7 +132,7 @@ export const register: Register = on => {
   // Only the main conversation's own, and only once it has gone through. Nothing here is waited on before it goes, or after.
   on('session.send', async ($, e, next) => {
     if (e.agentId !== undefined || e.origin.kind !== 'model') return next(e)
-    sending += 1
+    report($, { is: 'sends' })
     let isSent = false
     try {
       const done = await next(e)
@@ -448,7 +145,7 @@ export const register: Register = on => {
 
   // Claude Code keeps an empty row for every request that failed and is about to be tried again. No other row comes here.
   on('session.append', { door: 'notice', message: { name: 'api_error' } }, ($, e, next) => {
-    if (e.agentId === undefined && isAsking) tryAgain($)
+    if (e.agentId === undefined) report($, { is: 'triesAgain' })
 
     return next(e)
   })
@@ -457,26 +154,22 @@ export const register: Register = on => {
   // unread. A `precompute` only prepares a summary while he carries on with something else, so it is left out.
   on('session.compact', { trigger: ['manual', 'auto', 'plugin'] }, async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
-    const mine = {}
-    compactions.add(mine)
-    isCompacted = false
-    // Whatever the last response left him with is over by now, so that he doesn't celebrate it again afterwards.
-    if (!isInTurn && main !== 'team') main = 'idle'
-    tell($)
+    const id = (round += 1)
+    report($, { is: 'compacts', id })
 
+    let isDone: boolean | undefined
     try {
       const done = await next(e)
-      isCompacted = done.skip === undefined
+      isDone = done.skip === undefined
       return done
     } finally {
-      compactions.delete(mine)
-      tell($)
+      report($, { is: 'compacted', id, isDone })
     }
   })
 
   // Says what kind of error ended a response, just before it is over.
   on('classic.StopFailure', ($, e, next) => {
-    if (e.agent_id === undefined) failure = e.error
+    if (e.agent_id === undefined) report($, { is: 'failed', why: WHY[e.error] ?? 'other' })
 
     return next(e)
   })
@@ -484,11 +177,11 @@ export const register: Register = on => {
   // Lists what still runs in the background at the end of a response, in case one was missed, or ended without a word.
   on('classic.Stop', ($, e, next) => {
     if (e.background_tasks !== undefined) {
-      const still = e.background_tasks.filter(({ type, status }) => type === 'shell' && (status === 'running' || status === 'pending')).map(({ id }) => id)
-      // The note that says how one ended may only come after this.
-      const gone = [...shells].filter(id => !still.includes(id))
-      if (gone.length > 0) $.clock.after(NOTED, () => gone.forEach(id => end($, id, 'stopped')))
-      leaveRunning($, still)
+      const all = e.background_tasks.flatMap(({ id, type, status }) => {
+        const kind = KINDS[type]
+        return kind !== undefined && (status === 'running' || status === 'pending') ? [{ id, kind }] : []
+      })
+      report($, { is: 'listed', all })
     }
 
     return next(e)
@@ -496,41 +189,14 @@ export const register: Register = on => {
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      running.clear()
-      streaming = undefined
-      isInTurn = true
-      // Written whatever was told before: his old copy may have written since, if he was reloaded.
-      told = ''
-      stopWaiting()
-      isStuck = false
-      failure = undefined
-      compactions.clear()
-      // The next message takes his nightcap off, but an agent reporting back doesn't: not before Claude has answered it.
-      if (!isCarryingOn) isSpent = false
-      const hasLetter = isByLetter
-      isByLetter = false
-      // One computer for the whole response, and never the one he had last. But he stays at his desk while anyone is
-      // working for him, new message or not, when an agent reports back, and when he is interrupted there: it is still the
-      // same job.
-      if (working.size > 0) isAtDesk = true
-      else if (!isCarryingOn && !(isAtDesk && isInterrupting(await $.clock.now()))) {
-        isAtDesk = false
-        computer = (computer + 1 + Math.floor(Math.random() * (COMPUTERS - 1))) % COMPUTERS
-      }
-      isCarryingOn = false
-      if (comingBack === undefined) void comeBack($).catch(() => undefined)
+      report($, { is: 'comesUp' })
+      // If nobody can say what time it is, it is taken to be long after the last one.
+      report($, { is: 'begins', at: isTimeAsked(mindNow()) ? await $.clock.now().catch(() => undefined) : undefined })
+      if (!isComingBack()) void comeBack($).catch(() => undefined)
       // Someone may have picked something else for him in another session.
-      void lookAgain($).catch(() => undefined)
-      main = thinking()
-      // A letter he reads at that computer, rather than think about it on his feet.
-      if (hasLetter) post($, 'in')
-      else tell($)
+      void lookAtPicked($).catch(() => undefined)
       void recount($).catch(() => undefined)
-    } else {
-      hears(e.agentId)
-      join(e.agentId)
-      tell($)
-    }
+    } else void welcome($, e.agentId)
 
     return next(e)
   })
@@ -538,128 +204,108 @@ export const register: Register = on => {
   // Watches the kind of each piece as it streams, never its words, and passes every piece on unchanged.
   on('turn.step', async function* ($, e, next) {
     const isHis = e.agentId === undefined
-    // Known already, unless he was reloaded partway through a response.
-    if (isHis) {
-      isInTurn = isAsking = true
-      // Every tool Claude called has answered by now, or it couldn't go on.
-      running.clear()
-      streaming = undefined
-      show($, whatIsLeft())
-    }
+    if (isHis) report($, { is: 'asks' })
     try {
       for await (const piece of next(e)) {
-        if (isHis && isInTurn) {
-          if (piece.kind !== 'engine') getThrough($)
-          else if (isStuck || isSpent || failing !== undefined) arriving ??= $.clock.after(REPORTED, () => getThrough($))
-          const act = piece.kind === 'thinking' ? thinking() : piece.kind === 'text' ? 'reply' : piece.kind === 'tool' ? actForTool(piece.name) : undefined
-          if (act !== undefined) {
-            // Calling an agent starts with writing out what it should do, whoever else is at work already.
-            streaming = act === 'team' ? 'reply' : act
-            show($, streaming)
-            // One he doesn't follow counts as running until Claude goes on, in case it takes longer than the others.
-            if (piece.kind === 'tool' && /^(Web|mcp__)/.test(piece.name) && !FOLLOWED.test(piece.name)) running.set(piece.id, act)
+        if (isHis) {
+          report($, { is: piece.kind === 'engine' ? 'maybeThrough' : 'through' })
+          if (piece.kind === 'thinking') report($, { is: 'thinks' })
+          else if (piece.kind === 'text') report($, { is: 'writes', act: 'reply' })
+          else if (piece.kind === 'tool') {
+            const act = actForTool(piece.name)
+            const isUnheard = /^(Web|mcp__)/.test(piece.name) && !FOLLOWED.test(piece.name)
+            if (act !== undefined) report($, { is: 'writes', act, ...(isUnheard && { id: piece.id }) })
           }
         }
         yield piece
       }
     } finally {
-      if (isHis) {
-        streaming = undefined
-        isAsking = false
-        stopWaiting()
-        // A tool can start before he has finished writing, and then it is all that is left.
-        if (running.size > 0) show($, whatIsLeft())
-      }
+      if (isHis) report($, { is: 'answered' })
     }
   })
 
   on('tool.call', { tool: FOLLOWED }, async ($, e, next) => {
-    const doing = e.agentId === undefined ? actForTool(e.tool) : undefined
+    // From now on it matters who starts an agent.
+    if (e.agentId !== undefined && STARTS_AGENTS.test(e.tool)) report($, { is: 'startsAgents' })
+    const act = e.agentId === undefined ? actForTool(e.tool) : undefined
+    if (act === undefined) {
+      const done = await next(e)
+      const { backgroundTaskId } = Object(done.result) as { [key: string]: unknown }
+      if (typeof backgroundTaskId === 'string') report($, { is: 'theirs', id: backgroundTaskId })
 
-    if (doing === undefined) return next(e)
-    running.set(e.tool_use_id, doing)
-    // Waiting on an agent never comes before something he is doing himself.
-    show($, doing === 'team' ? whatIsLeft() : doing)
+      return done
+    }
+    report($, { is: 'tool', id: e.tool_use_id, act })
 
     try {
       const done = await next(e)
-      // All that is looked at in what a tool answers: whether it is still running in the background, or was stopped there.
-      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id } = Object(done.result) as { [key: string]: unknown }
-      if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) leaveRunning($, [backgroundTaskId])
-      if (e.tool === 'TaskStop' && typeof task_id === 'string') end($, task_id, 'stopped')
-      if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) post($, 'out')
+      // All that is looked at in what a tool answers: whether it is still running in the background, by which id, or was stopped there.
+      const { backgroundTaskId, backgroundEndsWithFinalResponse, task_id, agentId, taskId } = Object(done.result) as { [key: string]: unknown }
+      report($, { is: 'started', ids: [backgroundTaskId, agentId, taskId].filter(id => typeof id === 'string') })
+      if (typeof backgroundTaskId === 'string' && backgroundEndsWithFinalResponse !== true) report($, { is: 'leftRunning', one: { id: backgroundTaskId, kind: 'command' } })
+      if (e.tool === 'TaskStop' && typeof task_id === 'string') report($, { is: 'over', id: task_id, how: 'stopped' })
+      if (e.tool === TO_SESSION && done.deny === undefined && done.isError !== true && !NOT_THERE.test(done.text ?? '')) report($, { is: 'letter', way: 'out' })
 
       return done
     } finally {
-      // One that only ends after its response was stopped changes nothing any more.
-      if (running.delete(e.tool_use_id)) show($, whatIsLeft())
+      report($, { is: 'toolOver', id: e.tool_use_id })
     }
   })
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined) {
-      running.clear()
-      streaming = undefined
-      isInTurn = false
-      told = ''
-      stopWaiting()
-      compactions.clear()
-      const isLost = e.reason === 'error' && (isStuck || failure === 'overloaded' || failure === 'server_error')
-      wasCutShort = e.reason !== 'answer'
-      isStuck = false
-      // With agents still at work he stays to keep an eye on them.
-      show($, working.size > 0 ? 'team' : !wasCutShort ? 'done' : isLost ? 'lost' : isAtDesk ? 'pause' : 'idle')
-      endedAt = await $.clock.now()
-      if (failure === 'rate_limit' || failure === 'billing_error') void checkUsage($).catch(() => undefined)
+      report($, { is: 'ends', how: e.reason })
+      if (report($, { is: 'endedAt', at: await $.clock.now() }).line.isUnsure) void checkUsage($).catch(() => undefined)
       void recount($).catch(() => undefined)
-    } else {
-      hears(e.agentId)
-      leave($, e.agentId, HOW_CUT[e.reason])
-      tell($)
-    }
+    } else report($, { is: 'agentEnded', id: e.agentId, how: HOW_CUT[e.reason] })
 
     return next(e)
   })
 
   hangWardrobe(on)
 
+  // What the classic layout drew last stays in the terminal, so there he goes first.
+  on('command.run', { command: ['exit', 'quit', 'tui'] }, ($, e, next) => (terminal.isClassic ? goFirst($, () => next(e)) : next(e)))
+
   // Comes from his own drawing, on a right-click on him, and only ever says this one thing.
   on('ui.message', ($, e, next) => {
-    if (JSON.stringify(e.data) === '{"wardrobe":true}') void openWardrobe($).catch(() => undefined)
+    if (JSON.stringify(e.data) === '{"wardrobe":true}') void answerRightClick($).catch(() => undefined)
+
+    return next(e)
+  })
+
+  // The same for whoever would rather type, or whose terminal keeps right-clicks to itself.
+  on('command.run', { command: 'clawd' }, async ($, e, next) => {
+    if (!hasCommand) return next(e)
+    const text = terminal.isHere && !e.presentation.isFullscreen ? await answerInClassic($, e.args) : undefined
+    if (text !== undefined) return { text, isTextDisplayOnly: true }
+    const isOpen = await openWardrobe($).catch(() => false)
+
+    return isOpen ? {} : { text: NOWHERE, isTextDisplayOnly: true }
+  })
+
+  // Only the word is looked at, and Claude Code draws its line just as it would.
+  on('ui.render', { component: 'Spinner', surface: 'terminal' }, ($, e, next) => {
+    reportSoon($, { is: 'word', word: e.props.word })
 
     return next(e)
   })
 
   // Only says that a drawing of his failed. The app then draws this spot again by itself, without him.
   on('ui.fault', async ($, e, next) => {
-    const now = await read($, stage)
-    if (!isAway && !now.isOff && e.element === nameOf(now)) await stepOut($)
+    await fall($, e.element)
 
     return next(e)
   })
 
-  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    // The terminal draws whole cells only, too coarse for him.
-    if (e.surface !== 'desktop') {
-      return next(e)
-    }
+  on('ui.render', { component: 'AbovePrompt', surface: 'terminal' }, async ($, e, next) => (await abovePrompt($, e)) ?? next(e))
 
-    const now = await read($, stage)
-    if (now.isOff) return next(e)
-    const { Box, Client } = $.ui.resolve(e)
-    const room = roomFor(e.props.floatColumns, e.props.maxColumns)
-    const everyone = await wornNow($)
-    const way = await arrives($)
-    const columns = (WIDTH + room * HELPER_WIDTH) / PER_COLUMN
-    const rows = HEIGHT / PER_ROW
+  // Other mods may have rows there as well. They go above him.
+  on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, (_, e, next) => {
+    const rows = hisRowLast(e.props.rows)
 
-    // He stands on the message box's top edge, near its right end, at every window size.
-    return (
-      <Box width={0} height={0}>
-        <Box position="absolute" anchor="above" right={3} bottom={0} width={columns} height={rows}>
-          <Client key={nameOf(now)} module="./clawd.tsx" width={columns} height={rows} props={{ ...(await read($, crew)), room, everyone, ...(way !== undefined && { arrives: way }) }} />
-        </Box>
-      </Box>
-    )
+    return next(rows === undefined ? e : { ...e, props: { ...e.props, rows } })
   })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => (await besidePrompt($, e)) ?? next(e))
 }

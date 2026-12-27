@@ -1,10 +1,11 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Doing, Everyone, Look } from '../types'
 import { greet, isGreeting, press, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, DUCK, FRAMES_PER_TICK, hear, idleOf, isMoving, LOOKS, move, nextLook, stillOf, tick, timeOf } from './motion'
 import type { Live, Mini } from './motion'
+import { test } from './patient'
 import { deliver } from './post'
 import { register } from './register'
 import { frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
@@ -13,7 +14,6 @@ import { NOBODY } from './wardrobe'
 
 // The five looks his helpers go by: who gets which, and how a helper puts on something else.
 
-const MANY = { timeoutMs: 30_000 }
 const CLAY = '#d97757'
 const HAT: Look = { hat: 'santa' }
 const SUIT: Look = { clothes: 'suit' }
@@ -328,7 +328,7 @@ test('out of sight it has the new on at once, and one that is coming up gets up 
   expect(one.live.helpers.map(({ wears }) => wears)).toEqual([{}, {}, {}])
 })
 
-test('one that has finished says goodbye in what it has on, and does not come up again only to show something new', MANY, () => {
+test('one that has finished says goodbye in what it has on, and does not come up again only to show something new', () => {
   for (const how of [undefined, 'failed', 'stopped'] as const) {
     const cut = how === undefined ? {} : { cut: [{ id: 1, how }] }
     // Told to change once it is leaving, it leaves as ever.
@@ -381,7 +381,7 @@ test('woken again just as it goes down to change it comes up as ever', () => {
 
 /** Tells him a plane or a call to a mini is due: `turn` 0 for a plane, 1 for a call. */
 const WAYS = [[0, 'plane'], [1, 'call']] as const
-test('a message on its way to it comes first, and one sent while it changes gets there just the same', MANY, () => {
+test('a message on its way to it comes first, and one sent while it changes gets there just the same', () => {
   for (const [turn, way] of WAYS) {
     const mail = [{ id: 2 + turn, way: 'out' as const }]
     const sent = [...mail, { id: 3 + turn, way: 'out' as const, to: 1 }]

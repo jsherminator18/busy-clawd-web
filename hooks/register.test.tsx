@@ -1,5 +1,5 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { MockClock } from 'claude-code/testing'
 
 import type { Act, Doing } from '../types'
@@ -7,6 +7,7 @@ import { actForTool } from './acts'
 import { IDLES } from './idles'
 import { begin, betweenOf, dropOf, FINISH, hear, idleOf, isMoving, move, PAUSE_FOR, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, restOf, WIDTH } from './scenes'
 import type { Helper, Part, Scene } from './scenes'
 
@@ -24,10 +25,8 @@ const SCENES: Scene[] = ['idle', 'ponder', 'think', 'pause', 'done', 'sleep', ..
 const isInside = (parts: readonly Part[], width: number): boolean =>
   parts.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= width && y + h <= HEIGHT)
 
-/** The tests that draw many thousands of frames get longer than the usual five seconds, for when the machine is busy. */
-const MANY = { timeoutMs: 30_000 }
 
-test('every frame of every scene stays inside his space and small enough to draw', MANY, () => {
+test('every frame of every scene stays inside his space and small enough to draw', () => {
   for (const scene of SCENES) {
     for (let computer = 0; computer < COMPUTERS; computer++) {
       for (let t = 0; t < 600; t++) {
@@ -39,7 +38,7 @@ test('every frame of every scene stays inside his space and small enough to draw
   }
 })
 
-test('any number of helpers stays inside its space, on every screen', MANY, () => {
+test('any number of helpers stays inside its space, on every screen', () => {
   for (let count = 1; count <= 24; count++) {
     for (let t = 0; t < 60; t += 1) {
       const helpers: Helper[] = Array.from({ length: count }, (_, i) => ({ id: i, age: t, place: i, ...(i === 1 && t < 14 && { leaving: t }) }))
@@ -128,7 +127,7 @@ const jumpBetween = (before: readonly string[][], after: readonly string[][]): n
 /** A whole screen is about 800 pixels, and a line of it less than 100. */
 const A_LINE = 100
 
-test('no screen ever jumps: each one goes on for good without starting over', MANY, () => {
+test('no screen ever jumps: each one goes on for good without starting over', () => {
   // Long enough for each to come round a few times, page and all.
   const LASTS = { command: 190, reply: 80, code: 460, read: 120, web: 190, team: 120 }
   for (let computer = 0; computer < COMPUTERS; computer++) {
@@ -151,7 +150,7 @@ test('no screen ever jumps: each one goes on for good without starting over', MA
   }
 })
 
-test('his hands and his hopping never jump, at any computer', MANY, () => {
+test('his hands and his hopping never jump, at any computer', () => {
   const CLAY = '#d97757'
   const HAND = '#bf5f3e'
   for (let computer = 0; computer < COMPUTERS; computer++) {
@@ -191,7 +190,7 @@ const differenceOf = (a: readonly Part[], b: readonly Part[]): number => {
 
   return dots(a).reduce((n, color, i) => n + (color === other[i] ? 0 : 1), 0) / 4
 }
-test('his thoughts, his snores and the helpers come round without a jump', MANY, () => {
+test('his thoughts, his snores and the helpers come round without a jump', () => {
   const dots = (t: number): number => frame('ponder', t, 0).filter(([, , w, h]) => w === 3 && h === 3).length
   const letters = (t: number): number => frame('sleep', t, 0).filter(([, , , , color]) => color === '#9aa8a0').reduce((sum, [, , w, h]) => sum + w * h, 0)
   const helper = (id: number, t: number): Part[] => frame('idle', 0, 0, undefined, { helpers: [{ id, age: t, place: 0 }], room: 1 }).filter(([x]) => x < HELPER_WIDTH)
@@ -209,7 +208,7 @@ test('his thoughts, his snores and the helpers come round without a jump', MANY,
 
 const passing = (which: number, t: number, into = 1): Part[] => frame('idle', 0, 0, undefined, undefined, 0, { which, t, into })
 
-test('every idle starts from him standing there and gets back to it, with no jump on the way', MANY, () => {
+test('every idle starts from him standing there and gets back to it, with no jump on the way', () => {
   const standing = frame('idle', 0, 0)
   IDLES.forEach(({ name, lasts }, which) => {
     expect([name, differenceOf(passing(which, 0), standing), differenceOf(passing(which, lasts), standing)]).toEqual([name, 0, 0])
@@ -223,7 +222,7 @@ test('every idle starts from him standing there and gets back to it, with no jum
   })
 })
 
-test('an idle that is interrupted is put away in under half a second, and only then does he duck', MANY, () => {
+test('an idle that is interrupted is put away in under half a second, and only then does he duck', () => {
   const standing = frame('idle', 0, 0)
   IDLES.forEach(({ name, lasts }, which) => {
     for (const t of [3, Math.floor(lasts / 3), Math.floor(lasts / 2), lasts - 6]) {
@@ -431,7 +430,7 @@ test('he ducks down and pops up when he changes seat, and stays put when he does
 const AT_DESK = [...WORK, 'think'] as const
 const ownWork = (act: (typeof AT_DESK)[number]): Doing['task'] => (act === 'think' ? 'reply' : act === 'team' ? 'code' : act)
 
-test('he finishes what he is at before he moves on, soon enough, and nothing is cut off', MANY, () => {
+test('he finishes what he is at before he moves on, soon enough, and nothing is cut off', () => {
   let longest = 0
   let when = 45
   for (let computer = 0; computer < COMPUTERS; computer++) {
@@ -738,7 +737,7 @@ test('there is one helper for each agent at work, and he watches them until the 
   await $.turn.start({ text: '', turnId: 'b2', agentId: 'b' })
   expect(last()).toEqual(['team', [0, 2, 1]])
   for (const id of ['a', 'b', 'c']) await $.turn.complete({ turnId: id, agentId: id, ...ended })
-  expect(last()).toEqual(['idle', []])
+  expect(last()).toEqual(['done', []])
 })
 
 /** Lets everything he is told, which nobody waits on, land. */
@@ -926,10 +925,10 @@ test('he never leaves his desk or changes it while anyone is working for him', a
   expect(while_.every(({ helpers }) => helpers.length > 0)).toBe(true)
   expect(while_.filter(({ act }) => ['ponder', 'idle', 'done'].includes(act))).toEqual([])
   expect(new Set(while_.map(({ computer }) => computer))).toEqual(new Set([desk]))
-  // Once the last is done he is free to get up, and the next message is a fresh start.
+  // Once the last is done he is free to get up and celebrate, and the next message is a fresh start.
   await $.turn.complete({ turnId: 'b', agentId: 'b', ...ended })
   await settle()
-  expect(last()[0]).toBe('idle')
+  expect(last()[0]).toBe('done')
   await clock.advance(A_WHILE)
   await say('t5')
   expect(last()[0]).toBe('ponder')
@@ -991,8 +990,9 @@ test('interrupted at his desk he stays there, and picks up again at the same com
 
 test('with a follow-up waiting he neither gets up nor celebrates, and without one he does', () => {
   // However soon after the end the next message starts, up to nearly a second.
-  for (const wait of [1, 6, 15, 26]) {
-    const live = begin(at('reply', [], 2))
+  for (const [i, wait] of [1, 6, 15, 26, 1, 6, 15, 26].entries()) {
+    // At the end of his own work, or of the last of his agents', which Claude Code may well tell Claude of at once.
+    const live = begin(i < 4 ? at('reply', [], 2) : at('team', [0], 2))
     play(live, 120, () => undefined)
     let ducks = 0
     const scenes = new Set<Scene>()
@@ -1006,11 +1006,13 @@ test('with a follow-up waiting he neither gets up nor celebrates, and without on
     play(live, 90, see)
     expect([wait, live.scene, live.computer, ducks, scenes.has('done')]).toEqual([wait, 'think', 2, 0, false])
   }
-  const live = begin(at('reply', [], 2))
-  play(live, 120, () => undefined)
-  hear(live, at('done', [], 2))
-  play(live, 75, () => undefined)
-  expect(live.scene).toBe('done')
+  for (const before of [at('reply', [], 2), at('team', [0], 2)]) {
+    const live = begin(before)
+    play(live, 120, () => undefined)
+    hear(live, at('done', [], 2))
+    play(live, 75, () => undefined)
+    expect(live.scene).toBe('done')
+  }
 })
 
 test('paused he sits still with no bubble, and gets up after half a minute', () => {

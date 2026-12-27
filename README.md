@@ -4,7 +4,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Between responses</b><br>24 small idles, and a nap after five quiet minutes</td>
+<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Between responses</b><br>26 small idles, and a nap after five quiet minutes</td>
 <td align="center" width="33%"><img src="docs/thinking.gif" alt="Clawd stands under a thought bubble"><br><b>Claude starts</b><br>He thinks on his feet, and later at his desk</td>
 <td align="center" width="33%"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>No step to show</b><br>He types after about a second</td>
 </tr>

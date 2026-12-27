@@ -1,15 +1,15 @@
 import type { On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 
 import type { Doing, Mail } from '../types'
 import { greet, step, typing } from './clicks'
 import { begin, betweenOf, dropOf, hear, idleOf, move, tick, timeOf } from './motion'
 import type { Live } from './motion'
+import { test } from './patient'
 import { deliver } from './post'
 import { frame, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
 
-const MANY = { timeoutMs: 30_000 }
 const [CLAY, PAPER, INK, GOLD] = ['#d97757', '#f4f1ea', '#1f1e1d', '#f2bd4b'] as const
 const HOPPER = 1
 
@@ -53,7 +53,7 @@ const to = (...ids: number[]): { mail: Mail[] } => ({ mail: ids.map((one, i) => 
 const bodyOf = (parts: readonly Part[]): Part | undefined => parts.findLast(([, , w, , color]) => w === 24 && color === CLAY)
 const minisOf = (parts: readonly Part[]): Part[] => parts.filter(([, , w, , color]) => w === 12 && color === CLAY)
 
-test('on the big keyboard he stays put while a letter is there, and starts hopping from that key', MANY, () => {
+test('on the big keyboard he stays put while a letter is there, and starts hopping from that key', () => {
   const wrong: unknown[] = []
   for (const turn of [0, 1]) {
     for (const way of ['in', 'out'] as const) {

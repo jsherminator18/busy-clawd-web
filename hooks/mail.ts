@@ -2,6 +2,7 @@ import { ownHat } from './minis'
 import type { Worn } from './minis'
 import { CLAY, ease, edge, GRAY, hand, HAND, HEIGHT, HELPER_WIDTH, INK, INSET, LEFT, LINE, paint, PALE, PAPER, put, r, times, WIDTH, within } from './pixels'
 import type { Look } from './pixels'
+import type { Kind, Turn } from './repertoire'
 
 /**
  * Messages. To an agent of his own: a paper plane that lands on its laptop, or a call on both their screens. Between this
@@ -51,13 +52,8 @@ export const fliesFor = (place: number): number => 7.5 + place * 1.2
 export const landsAt = ({ flies }: Plane): number => LETS_GO + flies
 /** When it has become a page. */
 export const opensAt = (one: Plane): number => landsAt(one) + (one.isDiving ? 2 : 1.5)
-/** Where his left stub is at each computer, for it to be let go from. */
-const STUBS = [[8, 35], [2, 28], [8, 32], [6, 36], [3, 28]] as const
-export const thrownFrom = (computer: number, isRight: boolean): readonly [number, number] => {
-  const [x, y] = STUBS[computer] ?? STUBS[0]
-
-  return [x + (isRight ? 8 : 0) - 9, y - 5]
-}
+/** Where one is let go from that his left stub holds. */
+export const thrownFrom = ({ stub: [x, y] }: Place, isRight: boolean): readonly [number, number] => [x + (isRight ? 8 : 0) - 9, y - 5]
 /** Draws one, on its way to a helper that stands at `place`. */
 export const flying = (one: Plane, place: number, room: number): void => {
   const { t, from, isDiving, fallen = 0 } = one
@@ -111,13 +107,18 @@ export const heldPage = ({ t }: Reading): void => {
   put(x, y, 10, high, PAPER)
   if (open > 0.6) times(3, i => put(x + 2, y + 2 + i * 2.5, i === 2 ? 4 : 6, 1, LINE))
 }
-/** His face on its little screen, 14 by 11, which slides over its work and off again. */
-export const hisFace = (x: number, y: number, { t }: Reading): void => {
+/** His face on its little screen, 14 by 11, which slides over its work and off again. Drawn coarsely it fills the screen, and only has the color of the `frame` around it. */
+export const hisFace = (x: number, y: number, { t }: Reading, frame: string): void => {
   const top = y + Math.round(11 * ease(t, 12, READS.face))
   within(x, top, x + 14, y + Math.round(11 * ease(t, 0, 1.5)), () => {
     r(x, y, 14, 11, WALL)
     // He comes in from his own side.
     const slide = Math.round(12 * (1 - ease(t, 0.5, 2.5)))
+    if (paint.isCoarse) {
+      r(x, y, 14, 11, frame)
+      r(x + 1 + slide, y + 3, 12 - slide, 8, CLAY)
+      return [3, 9].forEach(q => r(x + q + slide, y + 7, 2, 2, frame))
+    }
     r(x + 2 + slide, y + 4, 10, 7, CLAY)
     r(x + 4 + slide, y + 6, 1, 2, INK)
     r(x + 9 + slide, y + 6, 1, 2, INK)
@@ -126,17 +127,15 @@ export const hisFace = (x: number, y: number, { t }: Reading): void => {
 
 // ---- Him, while it plays ----
 
-/** A paper plane, a call on their screens, a letter through glass like jelly, and one that is handed over. */
-export type Way = 'plane' | 'call' | 'jelly' | 'walk'
 /**
- * What he is at. `age` is how long it has been, and `t` the moment to draw. `over` is how far it has come down over his
- * screen, or, with `isOver`, how much of it his work has still to slide back over. `away` is how far it has been put
- * away if it was cut short. All three go from 0 to 1. A letter's `age` stands still while it is read: `read` is for how
- * long that has been, and `line` the moment of it to draw. In a call `to` is who is on, `was` who was before, and
- * `keys` how far along his hands are while he types.
+ * What he is at. `way` is the `id` it has in `MESSAGE` or in `LETTER`. `age` is how long it has been, and `t` the moment to
+ * draw. `over` is how far it has come down over his screen, or, with `isOver`, how much of it his work has still to slide back
+ * over. `away` is how far it has been put away if it was cut short. All three go from 0 to 1. A letter's `age` stands still
+ * while it is read: `read` is for how long that has been, and `line` the moment of it to draw. In a call `to` is who is on,
+ * `was` who was before, and `keys` how far along his hands are while he types.
  */
 export type Show = {
-  way: Way
+  way: string
   isGetting: boolean
   age: number
   t: number
@@ -151,8 +150,7 @@ export type Show = {
   isSent?: boolean
   keys?: number
 }
-/** When he may take out the next plane, and when a call has got there, so that he can make the next. */
-export const NEXT = { plane: 7, call: 12.5 } as const
+/** When a call has got there. */
 export const ARRIVES = 11.5
 const TYPED = 9
 /** The beats of a letter: it goes in, or comes out, and then it is open. The other one takes a moment to unfold one that he got. */
@@ -161,7 +159,11 @@ const POPS = 17
 const TAKEN = 15
 const SENT = 16.5
 const GOT = 21.5
-export const isLetter = ({ way }: Show): boolean => way === 'jelly' || way === 'walk'
+export const isLetter = ({ way }: Show): boolean => LETTER.turns.some(({ id }) => id === way)
+/** What there is to know of a message to a helper. */
+export const messageOf = ({ way }: Show): Message | undefined => MESSAGE.turns.find(({ id }) => id === way)
+/** Whether it flies to a mini, or else it is on his screen. */
+export const isThrown = (show: Show): boolean => messageOf(show)?.flies === true
 export const changesHands = ({ isGetting }: Show): number => (isGetting ? POPS : PUSHED)
 /** From here on it is read, by a clock of its own, for as long as Claude is at it but at least this long. */
 export const opens = ({ isGetting }: Show): number => (isGetting ? GOT : SENT)
@@ -177,11 +179,11 @@ const THINKS = 55
 const THOUGHT = 2
 /** When someone who gets one has only just sat down, and when the other one begins to arrive. */
 export const COMES = 4.2
-export const lastsFor = (show: Show): number => (show.way === 'plane' ? 9 : show.way === 'call' ? 15 : opens(show) + GONE)
+export const lastsFor = (show: Show): number => messageOf(show)?.lasts ?? opens(show) + GONE
 /** The moment to stop at if nothing may move: the letter in his hands, or someone on his screen. */
-export const stillAt = ({ way, isGetting }: Show): number => (way === 'plane' ? 0 : way === 'call' ? 8 : isGetting ? GOT : way === 'jelly' ? 5.6 : 5.4)
+export const stillAt = (show: Show): number => messageOf(show)?.holds ?? (show.isGetting ? GOT : (LETTER.turns.find(({ id }) => id === show.way)?.holds ?? 0))
 /** How much his own work is put down for it, from 0 to 1. */
-export const holdsWork = ({ way, t, isOver, over }: Show): number => (way === 'plane' ? 1 - ease(t, 7, 9) : isOver === true ? over : 1)
+export const holdsWork = (show: Show): number => (isThrown(show) ? 1 - ease(show.t, lastsFor(show) - 2, lastsFor(show)) : show.isOver === true ? show.over : 1)
 
 type Spot = readonly [number, number]
 /**
@@ -191,31 +193,23 @@ type Spot = readonly [number, number]
 type Moment = { u: number; read: number; g: number; away: number }
 /** What a hand of his is doing: how far below the keys it has gone, or where it is with a letter. */
 type Hand = number | Spot
-type Place = {
+/** Where everything is at one of the computers, which are in `scenes.ts`. */
+export type Place = {
   /** The glass: left, top, width and height. */
   glass: readonly [number, number, number, number]
   /** His middle, and the top of his eyes. */
   middle: number
   eyes: number
+  /** Where his left stub is, for a plane to be let go from. */
+  stub: Spot
   /** Where a letter waits at his side, and where one changes hands in front of the screen. */
   side: Spot
   pass: Spot
   /** Where his hands rest on the keys, the left one first, if they show. */
   hands: readonly [Spot | undefined, Spot | undefined]
 }
-export const PLACES: readonly [Place, ...Place[]] = [
-  { glass: [48, 14, 32, 25], middle: 24, eyes: 31, side: [37, 25], pass: [31, 35], hands: [undefined, [39, 35]] },
-  { glass: [46, 8, 34, 28], middle: 18, eyes: 24, side: [33, 21], pass: [29, 29], hands: [undefined, undefined] },
-  { glass: [48, 6, 32, 26], middle: 24, eyes: 27, side: [37, 20], pass: [35, 22], hands: [[8, 36], [36, 36]] },
-  { glass: [48, 6, 32, 26], middle: 22, eyes: 32, side: [36, 21], pass: [34, 22], hands: [undefined, [36, 37]] },
-  { glass: [44, 6, 36, 24], middle: 22, eyes: 24, side: [35, 18], pass: [31, 20], hands: [[2, 41], [38, 41]] },
-]
 /** On the big keyboard he may be standing on the right-hand key, nearer to the glass. */
-const placeAt = (computer: number, isRight: boolean): Place => {
-  const place = PLACES[computer] ?? PLACES[0]
-
-  return isRight ? { ...place, middle: place.middle + 8, side: [37, place.side[1]] } : place
-}
+const placeAt = (place: Place, isRight: boolean): Place => (isRight ? { ...place, middle: place.middle + 8, side: [37, place.side[1]] } : place)
 
 /** How he sits while it plays, what is on the glass, what is in front of it all, and how much of a thought there is over his head. */
 export type Staged = { thought?: { t: number; size: number }; ex: number; ey: number; isAside: boolean; look?: Look | undefined; lift: number; low: readonly [number, number]; screen?: () => void; front?: () => void }
@@ -685,13 +679,48 @@ const calls = ({ to = 0, was, isSeen }: Show, u: number, away: number, { glass }
   }
 }
 
-/** Everything of one moment of a show at one of the computers. `isRight` is for the big keyboard, where he may be on either key. */
-export const stage = (show: Show, computer: number, isRight: boolean, known: (id: number) => Known): Staged => {
-  const { way, isGetting, t, away = 0 } = show
-  const place = placeAt(computer, isRight)
-  if (way === 'plane') return { ex: 0, ey: 0, isAside: isIn(t, 1, 9) && away === 0, lift: 5 * during(t, 0.5, 7, 2.5) * (1 - ease(away, 0, 1)), low: [0, 0] }
-  if (way === 'call') return calls(show, t, away, place, known)
-  const moment = { u: Math.min(t, opens(show)), read: show.line ?? 0, g: Math.max(0, t - opens(show)), away }
+/** He takes a plane out, throws it and looks after it. It is drawn by itself, above. */
+const throws = (_: Show, t: number, away: number): Staged => ({ ex: 0, ey: 0, isAside: isIn(t, 1, 9) && away === 0, lift: 5 * during(t, 0.5, 7, 2.5) * (1 - ease(away, 0, 1)), low: [0, 0] })
 
-  return (way === 'jelly' ? (isGetting ? comesThrough : pushesIn) : isGetting ? leansOut : isTaken)(moment, place)
+// ---- What there is of them ----
+
+/**
+ * A way to get a message to an agent of his own: how long he is at it, when he may begin with the next, the moment to stop at
+ * if nothing may move, and how he is meanwhile. One that `flies` goes to its mini by itself, so there has to be one to be
+ * seen. The others are on his screen, and when they have got there he is on the mini's.
+ */
+export type Message = Turn & { flies?: true; lasts: number; next: number; holds: number; pose: (show: Show, t: number, away: number, place: Place, known: (id: number) => Known) => Staged }
+export const MESSAGE: Kind<Message> = {
+  id: 'message',
+  title: 'Messaging a subagent',
+  when: 'When Claude writes to one of its own agents',
+  turns: [
+    { id: 'plane', name: 'A paper plane', flies: true, still: 7, lasts: 9, next: 7, holds: 0, pose: throws },
+    { id: 'call', name: 'A call', still: 12, lasts: 15, next: 12.5, holds: 8, pose: calls },
+  ],
+}
+/**
+ * A way for a letter to go through the screen: how he gives one away, how he gets one, and the moment to stop at with one that
+ * he gives away if nothing may move.
+ */
+export type Letter = Turn & { holds: number; gives: (moment: Moment, place: Place) => Staged; gets: (moment: Moment, place: Place) => Staged }
+export const LETTER: Kind<Letter> = {
+  id: 'letter',
+  title: 'Letters between sessions',
+  when: 'When Claude writes to another session, or hears from one',
+  turns: [
+    { id: 'jelly', name: 'Pushed through the screen', still: 9, holds: 5.6, gives: pushesIn, gets: comesThrough },
+    { id: 'walk', name: 'Handed over', still: 9.5, holds: 5.4, gives: isTaken, gets: leansOut },
+  ],
+}
+
+/** Everything of one moment of a show at one of the computers. `isRight` is for the big keyboard, where he may be on either key. */
+export const stage = (show: Show, at: Place, isRight: boolean, known: (id: number) => Known): Staged => {
+  const { way, isGetting, t, away = 0 } = show
+  const place = placeAt(at, isRight)
+  const message = messageOf(show)
+  if (message !== undefined) return message.pose(show, t, away, place, known)
+  const { gives, gets } = LETTER.turns.find(({ id }) => id === way) ?? { gives: pushesIn, gets: comesThrough }
+
+  return (isGetting ? gets : gives)({ u: Math.min(t, opens(show)), read: show.line ?? 0, g: Math.max(0, t - opens(show)), away }, place)
 }

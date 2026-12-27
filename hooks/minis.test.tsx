@@ -1,16 +1,15 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Look } from '../types'
 import { ACCESSORIES, CLOTHES, HATS } from './costumes'
 import { CREWS } from './crews'
 import { fliesFor, landsAt, thrownFrom } from './mail'
 import type { Show } from './mail'
-import { CLAY, GOLD, GRAY, INSET } from './pixels'
-import { COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
+import { test } from './patient'
+import { CLAY, fitting, GOLD, GRAY, INK, INSET, MOST_PARTS } from './pixels'
+import { computerAt, COMPUTERS, frame, HEIGHT, HELPER_WIDTH, MOST_HELPERS, WIDTH } from './scenes'
 import type { Helper, Part } from './scenes'
 
-/** Most of these draw many thousands of frames, so they gather what is wrong and look at that once. */
-const MANY = { timeoutMs: 30_000 }
 const SLOTS = { hat: [...Object.keys(HATS), 'santa'], clothes: [...Object.keys(CLOTHES), 'suit'], accessory: Object.keys(ACCESSORIES) }
 const ITEMS: readonly (readonly [string, Look])[] = Object.entries(SLOTS).flatMap(([slot, keys]) => keys.map(key => [`${slot} ${key}`, { [slot]: key }] as const))
 const CREW_LOOKS = Object.entries(CREWS).flatMap(([key, { minis }]) => minis.map((look, i) => [`${key} ${i + 1}`, look] as const))
@@ -62,12 +61,12 @@ test('crews only wear what there is, and no two of a crew are the same', () => {
   }
 })
 
-test('whatever a mini wears stays in its own space and sharp, whatever it does', MANY, () => {
+test('whatever a mini wears stays in its own space and sharp, whatever it does', () => {
   const wrong = ALL.flatMap(([name, look]) => DOES.filter(does => (parts => !isIn(parts, HELPER_WIDTH) || !isSharp(parts))(mini(look, does))).map(does => [name, does]))
   expect(wrong).toEqual([])
 })
 
-test('clothes are only added to a mini, which does everything as it did', MANY, () => {
+test('clothes are only added to a mini, which does everything as it did', () => {
   const wrong = ALL.flatMap(([name, look]) => DOES.filter(does => added(mini(look, does), does) === undefined).map(does => [name, does]))
   expect(wrong).toEqual([])
   expect(ALL.filter(([, look]) => added(mini(look, {}), {})?.length === 0)).toEqual([])
@@ -87,7 +86,7 @@ test('with nothing on it has its own hat, and dressed its laptop has the color o
   }
 })
 
-test('what is on its head, its face and its body goes with it, and never jumps against it', MANY, () => {
+test('what is on its head, its face and its body goes with it, and never jumps against it', () => {
   const wrong: unknown[] = []
   for (const [name, look] of ITEMS) {
     /** What it wears, dot by dot and by where that is on its body. Clothes are longer the higher it is, and sleeves go with its arms. */
@@ -109,7 +108,7 @@ test('what is on its head, its face and its body goes with it, and never jumps a
   expect(wrong).toEqual([])
 })
 
-test('its clothes go all the way down, and a sleeve up its raised arm, whatever it does', MANY, () => {
+test('its clothes go all the way down, and a sleeve up its raised arm, whatever it does', () => {
   const wrong: unknown[] = []
   const at = (parts: readonly Part[], x: number, y: number): string | undefined => parts.findLast(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h)?.[4]
   // Not everything has sleeves, a ring is only around its middle, and an apron is open at the sides.
@@ -126,7 +125,7 @@ test('its clothes go all the way down, and a sleeve up its raised arm, whatever 
   expect(wrong).toEqual([])
 })
 
-test('a crew stays inside its space on his screen as well, in a call and in a narrow window', MANY, () => {
+test('a crew stays inside its space on his screen as well, in a call and in a narrow window', () => {
   const wrong: unknown[] = []
   for (const [key, { minis: looks }] of Object.entries(CREWS)) {
     for (let computer = 0; computer < COMPUTERS; computer++) {
@@ -152,7 +151,7 @@ test('a crew at work is little enough to draw, and stays inside its space', () =
   }
 })
 
-test('a paper plane flies over whatever they wear', MANY, () => {
+test('a paper plane flies over whatever they wear', () => {
   /** How high up anything of any mini comes, in each half of a pixel across it. Its laptop is where the plane lands. */
   const heights = Array<number>(HELPER_WIDTH * 2).fill(HEIGHT)
   for (const [, look] of ALL) {
@@ -164,7 +163,7 @@ test('a paper plane flies over whatever they wear', MANY, () => {
   for (let computer = 0; computer < COMPUTERS; computer++) {
     const bare = frame('idle', 0, computer, undefined, crew).length
     for (const to of FIVE) {
-      const one = { to, flies: fliesFor(to), from: thrownFrom(computer, false), isDiving: false }
+      const one = { to, flies: fliesFor(to), from: thrownFrom(computerAt(computer).place, false), isDiving: false }
       for (let t = 0; t <= landsAt({ ...one, t }); t += 0.5) {
         for (const [x, y, w, h] of frame('idle', 0, computer, undefined, crew, 0, undefined, false, { planes: [{ ...one, t }] }).slice(bare)) {
           for (let i = x * 2; i < Math.min(x + w, MOST_HELPERS * HELPER_WIDTH) * 2; i++) if (y + h > (heights[i % heights.length] ?? 0)) wrong.push([computer, to, t])
@@ -173,4 +172,25 @@ test('a paper plane flies over whatever they wear', MANY, () => {
     }
   }
   expect(wrong).toEqual([])
+})
+
+test('of a picture there is too much of, first what is hidden goes, then the smallest pieces, and the rest stays in order', () => {
+  const small = Array.from({ length: MOST_PARTS }, (_, i): Part => [i % 90, Math.floor(i / 90), 1, 1, `#${String(i).padStart(6, '0')}`])
+  expect(fitting(small)).toBe(small)
+  // One is under another, a second only half, and neither is told apart by its size.
+  const [under, half]: [Part, Part] = [[0, 20, 1, 1, CLAY], [1.5, 20, 1, 1, CLAY]]
+  const over: Part = [0, 20, 2, 1, GRAY]
+  expect(fitting([under, half, over, ...small.slice(2)])).toEqual([half, over, ...small.slice(2)])
+  const dots = [0, 1, 2].map((i): Part => [i, 30, 0.5, 0.5, GOLD])
+  expect(fitting([...small.slice(0, 5), ...dots, ...small.slice(5)])).toEqual(small)
+
+  // In the finest of clothes, with tiny ones and a plane about, it still is one the app takes, and nobody's face is gone.
+  const wears = { hat: 'ball', clothes: 'lab', accessory: 'glasses' }
+  const crew = { helpers: FIVE.map(id => ({ id, age: 40, place: id, wears })), room: MOST_HELPERS, tiny: FIVE.flatMap(of => [0, 1].map(seat => ({ id: 10 + of * 2 + seat, of, age: 40, seat }))) }
+  for (let computer = 0; computer < COMPUTERS; computer++) {
+    const all = frame('think', 30, computer, { act: 'command', t: 60 }, crew, 0, undefined, false, { outfit: wears })
+    const kept = fitting(all)
+    const eyes = (parts: readonly Part[]): number => parts.filter(([, , w, h, color]) => color === INK && w * h >= 1.5).length
+    expect([all.length > MOST_PARTS, kept.length <= MOST_PARTS, eyes(kept)]).toEqual([true, true, eyes(all)])
+  }
 })

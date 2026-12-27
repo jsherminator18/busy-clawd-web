@@ -1,9 +1,10 @@
 import type { ClientPointerEvent, On } from 'claude-code'
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock } from 'claude-code/testing'
 import type { FoundElement, Mounted } from 'claude-code/testing'
 
 import type { Everyone, Look } from '../types'
 import { CREWS } from './crews'
+import { test } from './patient'
 import { RACKS } from './window'
 
 const window = <S extends 'desktop' | 'terminal' | 'vscode' | 'mobile'>(surface: S, bodyColumns = 67, placement: 'dock' | 'widget' = 'dock') =>
@@ -175,7 +176,7 @@ test('a crew is for everyone, for him or for the minis, and is marked once all s
   await ui.unmount()
 })
 
-test('there is a set for every different look in the crews, each once, and it dresses the one who is selected', { timeoutMs: 30_000 }, async ($, on) => {
+test('there is a set for every different look in the crews, each once, and it dresses the one who is selected', async ($, on) => {
   engine(on)
   const ui = await $.ui.mount(window('desktop'))
   await go(ui, 'tab-sets')
@@ -266,13 +267,13 @@ test('something that is no longer there is left out, whatever it was called', as
   await ui.unmount()
 })
 
-test('the cards fill the pane at any width without one being pushed off, and as a widget there is only the team', { timeoutMs: 30_000 }, async ($, on) => {
+test('the cards fill the pane at any width without one being pushed off, and as a widget there is only the team', async ($, on) => {
   engine(on)
   for (const columns of [9, 12, 20, 27, 39, 45, 61, 62, 67, 72, 90, 140]) {
     const ui = await $.ui.mount(window('desktop', columns))
     for (const tab of ['crews', 'hat']) {
       await go(ui, `tab-${tab}`)
-      const widths = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle === 'round').map(({ props }) => Number(props.width))
+      const widths = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle === 'round' && props.width !== undefined).map(({ props }) => Number(props.width))
       const [width = 0] = widths
       const many = Math.floor((columns + 0.75) / (width + 0.75))
       expect(new Set(widths).size).toBe(1)
@@ -288,7 +289,40 @@ test('the cards fill the pane at any width without one being pushed off, and as 
   await widget.unmount()
 })
 
-test('every tab can be drawn on every surface, with keys and names of their own, and is small enough to send', { timeoutMs: 30_000 }, async ($, on) => {
+test('whatever has an edge says how much room there is inside it on every side, or the app takes some and squeezes what is in it', async ($, on) => {
+  engine(on)
+  for (const columns of [39, 67]) {
+    const ui = await $.ui.mount(window('desktop', columns))
+    const edges = async (what: string): Promise<void> => {
+      const boxes = (await ui.findAll({ type: 'Box' })).filter(({ props }) => props.borderStyle !== undefined)
+      expect([what, boxes.length > 0]).toEqual([what, true])
+      for (const { props } of boxes) {
+        const across = props.padding ?? props.paddingX
+        const down = props.padding ?? props.paddingY ?? (props.paddingTop !== undefined && props.paddingBottom)
+        expect([columns, what, typeof across, typeof down]).toEqual([columns, what, 'number', 'number'])
+      }
+    }
+    await go(ui, 'side-outfits')
+    for (const tab of TABS) {
+      await go(ui, `tab-${tab}`)
+      await edges(tab)
+    }
+    await go(ui, 'tab-schedule')
+    await edges('nothing scheduled')
+    await go(ui, 'plan-add')
+    await edges('its looks')
+    await go(ui, `look-${first[0]}`, 'plan-which-some')
+    await edges('its time')
+    await go(ui, 'plan-save')
+    await edges('its list')
+    for (const { key = '' } of await buttons(ui, 'plan-remove')) await go(ui, key)
+    await go(ui, 'side-animations', 'kind-idle', 'kind-message')
+    await edges('animations')
+    await ui.unmount()
+  }
+})
+
+test('every tab can be drawn on every surface, with keys and names of their own, and is small enough to send', async ($, on) => {
   engine(on)
   for (const surface of ['desktop', 'terminal', 'vscode', 'mobile'] as const) {
     const ui: Ui & { drawn: () => Promise<unknown>; unmount: () => Promise<void> } = await $.ui.mount(window(surface))

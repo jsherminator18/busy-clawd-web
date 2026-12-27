@@ -1,5 +1,7 @@
 import { body, dressed, ease, eyes, GRAY, GREEN, HAND, INK, legs, LINE, MINT, paint, PALE, PAPER, r, RED, stub, within } from './pixels'
 import type { Look } from './pixels'
+import { pickPlace } from './repertoire'
+import type { Chosen, Kind, Turn } from './repertoire'
 import { dress } from './wardrobe'
 
 /**
@@ -82,7 +84,8 @@ const comesInALift = (t: number): void => {
   lift(() => {
     r(2, 4, 44, 44, GRAY)
     r(5, 9, 38, 39, INK)
-    r(20, 5, 8, 2, t < 13 ? RED : GREEN)
+    // Drawn coarsely the light takes up all of the frame there, or it couldn't be seen.
+    r(20, paint.isCoarse ? 4 : 5, 8, paint.isCoarse ? 5 : 2, t < 13 ? RED : GREEN)
   })
   const door = Math.round(19 * (1 - open))
   // Nothing of him shows past the doors before they are open.
@@ -103,7 +106,8 @@ const popsUpAndWaves = (t: number): void => {
 }
 
 const springsUp = (t: number): void => {
-  const x = (hidden() + 1) * Math.exp(-t / 12) * Math.cos((Math.PI * t) / 7.5)
+  // Drawn coarsely the last few bounces would only be a flicker, so he is done as he next passes the middle.
+  const x = paint.isCoarse && t >= 33.75 ? 0 : (hidden() + 1) * Math.exp(-t / 12) * Math.cos((Math.PI * t) / 7.5)
   const up = x < 0 ? Math.min(11, -x) : 0
   if (up > 1) for (let y = 0; y < up + 1; y += 2) r(19 + ((y / 2) % 2) * 2, 47 - y, 8, 1, y % 4 === 0 ? GRAY : LINE)
   him({ down: t <= 7 && x > 0 ? x : -up, squash: t > 7 && x > 0 ? Math.min(6, x) : 0, arms: Math.min(6, up * 0.8), look: up > 5 ? 'happy' : 'open' })
@@ -124,7 +128,7 @@ const sprouts = (t: number): void => {
   if (wide < 1) return
   r(23 - wide + sway, foot - tall - 1, wide, 2, MINT)
   r(25 + sway, foot - tall - 2, wide, 2, GREEN)
-  if (wide > 3) {
+  if (wide > 3 && !paint.isCoarse) {
     r(22 - wide + sway, foot - tall - 2, 2, 2, MINT)
     r(24 + wide + sway, foot - tall - 3, 2, 2, GREEN)
   }
@@ -170,26 +174,32 @@ const isDelivered = (t: number): void => {
   r(14 + shake, rim + 13, 3, 1, BOX.print)
 }
 
-export type Arrival = { name: string; lasts: number; isLong?: boolean; draw: (t: number) => void }
-/** In the order they are remembered by, so new ones go last. */
-export const ARRIVALS: readonly Arrival[] = [
-  { name: 'Climbs up', lasts: 51, draw: climbsUp },
-  { name: 'Drops in', lasts: 29, draw: dropsIn },
-  { name: 'Switches on', lasts: 30, draw: switchesOn },
-  { name: 'Comes up in a lift', lasts: 58, isLong: true, draw: comesInALift },
-  { name: 'Pops up and waves', lasts: 40, draw: popsUpAndWaves },
-  { name: 'Springs up', lasts: 44, draw: springsUp },
-  { name: 'Sprouts', lasts: 55, isLong: true, draw: sprouts },
-  { name: 'Builds up', lasts: 39, draw: buildsUp },
-  { name: 'Is delivered', lasts: 57, isLong: true, draw: isDelivered },
-]
-/** How often it is one of the longer ones. */
-const SOMETIMES = 1 / 6
-/** Another one than the last time, and mostly a quick one. */
-export function nextArrival(last: unknown): number {
-  const isLong = Math.random() < SOMETIMES
-  const choice = ARRIVALS.flatMap((one, i) => (i !== last && (one.isLong === true) === isLong ? [i] : []))
-
-  return choice[Math.floor(Math.random() * choice.length)] ?? 0
+/** `lasts` and `still` are in frames. The longer ones have a small `share`: together they come once in six times. */
+export type Arrival = Turn & { lasts: number; draw: (t: number) => void }
+const LONG = 0.4
+export const ARRIVE: Kind<Arrival> = {
+  id: 'arrive',
+  title: 'Turning up',
+  when: 'When a session starts, or is switched on again',
+  mayBeNone: true,
+  without: 'He is simply there.',
+  turns: [
+    { id: 'climb', name: 'Climbs up', lasts: 51, draw: climbsUp },
+    { id: 'drop', name: 'Drops in', lasts: 29, still: 11, draw: dropsIn },
+    { id: 'switch', name: 'Switches on', lasts: 30, still: 11, draw: switchesOn },
+    { id: 'lift', name: 'Comes up in a lift', lasts: 58, still: 24, share: LONG, draw: comesInALift },
+    { id: 'wave', name: 'Pops up and waves', lasts: 40, still: 23, draw: popsUpAndWaves },
+    { id: 'spring', name: 'Springs up', lasts: 44, still: 8, draw: springsUp },
+    { id: 'sprout', name: 'Sprouts', lasts: 55, still: 34, share: LONG, draw: sprouts },
+    { id: 'build', name: 'Builds up', lasts: 39, still: 17, draw: buildsUp },
+    { id: 'parcel', name: 'Is delivered', lasts: 57, still: 32, share: LONG, draw: isDelivered },
+  ],
 }
+export const ARRIVALS = ARRIVE.turns
+/**
+ * Another one than the last time, by its place in the list, or `undefined` if he is simply to be there. `last` is an id, or its
+ * place if an older version kept it.
+ */
+export const nextArrival = (last: unknown, chosen: Chosen = {}): number | undefined =>
+  pickPlace(ARRIVE, chosen, typeof last === 'number' ? ARRIVALS[last]?.id : String(last))
 export const arrive = (which: number, t: number): void => ARRIVALS[which]?.draw(t)

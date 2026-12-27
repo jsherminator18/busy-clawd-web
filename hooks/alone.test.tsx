@@ -1,7 +1,8 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import type { Doing, Stage } from '../types'
+import { test } from './patient'
 import { register } from './register'
 
 // What the test kit has no way to bring about: his hooks are called one by one here.
@@ -16,6 +17,8 @@ let at = 1_000_000
 let waits: { due: number; run: () => void }[] = []
 let refuses = 0
 let listed: { id: string; status: string }[] = []
+/** How full his account's window of usage is, in percent, or that it can't be had. */
+let used: number | undefined = 0
 const $ = {
   state: {
     get: async ({ key }: { key: string }) => kept.get(key) ?? { value: undefined, version: 0 },
@@ -40,6 +43,12 @@ const $ = {
   },
   agent: { list: async () => listed },
   store: { get: async () => undefined, set: async () => undefined },
+  session: {
+    usage: async () => {
+      if (used === undefined) throw new Error('no')
+      return { rateLimits: [{ kind: 'five_hour', percentUsed: used }] }
+    },
+  },
 } as unknown as EngineInterface
 const pass = async (ms: number): Promise<void> => {
   at += ms
@@ -152,4 +161,70 @@ test('gone when the conversation is swapped, he is back at once in the next, and
   expect(stage()?.isOff).toBe(true)
   await pass(5000)
   expect(stage()).toEqual({ take: 1, isOff: false })
+})
+
+test('out of usage he is still so after `/clear`, unless there is some again by then', async () => {
+  const clears = (): Promise<void> =>
+    call('session.load', { door: 'clear' }, async () => {
+      kept.clear()
+      return { id: 'next' }
+    })
+  const runsOut = async (): Promise<void> => {
+    used = 100
+    await call('turn.start', { turnId: 'u', text: '' })
+    await call('classic.StopFailure', { error: 'rate_limit' })
+    await ends('u', 'error')
+    expect(crew()?.act).toBe('spent')
+  }
+  await runsOut()
+  await clears()
+  expect(crew()?.act).toBe('spent')
+  // If there is no telling he keeps his nightcap on, and the next message takes it off as ever.
+  used = undefined
+  await clears()
+  expect(crew()?.act).toBe('spent')
+  await call('turn.start', { turnId: 'v', text: '' })
+  expect(crew()?.act).toBe('ponder')
+  await ends('v')
+  await runsOut()
+  used = 3
+  await clears()
+  expect(crew()?.act).toBe('idle')
+  // Nobody asks as long as none has run out.
+  used = 100
+  await clears()
+  expect(crew()?.act).toBe('idle')
+})
+
+test('he turns up once, whatever becomes of what the engine keeps for him, and not again after a reload', async () => {
+  /** How he is to turn up if he is drawn afresh now. */
+  const arrives = async (): Promise<unknown> => {
+    let props: { arrives?: number } | undefined
+    const drawn = { ui: { resolve: () => ({ Box: 'Box', Client: 'Client' }) } }
+    const e = { surface: 'desktop', component: 'BesidePrompt', props: { maxColumns: 12, floatRows: 14, floatColumns: 150, isWorking: false, view: {} } }
+    const find = (node: unknown): void => {
+      if (Array.isArray(node)) return node.forEach(find)
+      const { type, props: its, children } = Object(node) as { type?: unknown; props?: { props?: object; children?: unknown }; children?: unknown }
+      if (type === 'Client') props = its?.props
+      ;[children, its?.children].forEach(one => one !== undefined && find(one))
+    }
+    find(await his.get('ui.render')?.hook({ ...$, ...drawn } as unknown as EngineInterface, e, () => undefined))
+    await settle()
+    expect(props === undefined).toBe(false)
+    return props?.arrives
+  }
+  const clears = (): Promise<void> =>
+    call('session.load', { door: 'clear' }, async () => {
+      kept.clear()
+      return { id: 'next' }
+    })
+  // Cleared before he was ever drawn, he still has that to come.
+  await clears()
+  expect(typeof (await arrives())).toBe('number')
+  await pass(3000)
+  expect(await arrives()).toBe(undefined)
+  await clears()
+  expect([await arrives(), await arrives()]).toEqual([undefined, undefined])
+  // Loaded again after that, he only has what is kept with the new conversation to go by.
+  expect(kept.get('isHere')?.value).toBe(true)
 })

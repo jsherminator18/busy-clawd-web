@@ -1,7 +1,8 @@
 import type { EngineInterface, On } from 'claude-code'
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
 
 import { timekeeper } from './motion'
+import { test } from './patient'
 import { register } from './register'
 
 // What happens on a computer so busy that the app gives up on his drawing, and how he keeps that from happening.
