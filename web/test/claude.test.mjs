@@ -28,7 +28,12 @@ const row = (state, label) => ({
   querySelector: () => label === undefined ? null : { getAttribute: () => 'busy|' + label },
   get textContent() { assert.fail('Step detection must not read text') },
 })
-const showing = (...rows) => { globalThis.document = { querySelectorAll: () => rows } }
+let slots = []
+const showing = (...rows) => {
+  globalThis.document = {
+    querySelectorAll: selector => selector.includes('code-working-line') ? slots.map(textContent => ({ textContent })) : rows,
+  }
+}
 showing()
 
 test('reports only visible, unambiguous stop controls without reading content', () => {
@@ -56,5 +61,19 @@ test('names the newest running step by its general label', t => {
   assert.equal(step(row('busy', 'Editing'), row('done')), undefined)
   // A step left running does not matter once Claude has stopped.
   showing(row('busy', 'Editing'))
+  assert.deepEqual(readSignals(composer()), { generating: false })
+})
+
+test('thinks while the working line says so, unless a step is running', t => {
+  t.after(() => { slots = []; showing() })
+  const step = (texts, ...rows) => {
+    slots = texts
+    showing(...rows)
+    return readSignals(composer(stopControl())).step
+  }
+  assert.equal(step(['1.5K tokens', 'Thinking']), 'thinking')
+  assert.equal(step(['1.5K tokens', 'Thinking'], row('done')), 'thinking')
+  assert.equal(step(['1.5K tokens', 'Thinking'], row('busy', 'Editing')), 'code')
+  assert.equal(step(['1.5K tokens']), undefined)
   assert.deepEqual(readSignals(composer()), { generating: false })
 })

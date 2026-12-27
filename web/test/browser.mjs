@@ -187,19 +187,37 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     await step.locator('span').evaluate((s, value) => { s.dataset.morphKey = 'busy|' + value }, text)
     await check(state)
   }
+  // Between steps, the working line says when Claude is thinking. Only its text changes.
+  await step.evaluate(s => { s.dataset.state = 'done' })
+  await check('working')
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend', '<div data-testid="code-working-line">' +
+    '<span>18s</span><span class="epitaxy-status-slot"><span>1.5K tokens</span></span>' +
+    '<span class="epitaxy-status-slot"><span>Thinking</span></span></div>'))
+  await check('thinking')
+  const slot = index => page.locator('.epitaxy-status-slot span').nth(index)
+  const rewrite = (index, text) => slot(index).evaluate((s, value) => { s.firstChild.data = value }, text)
+  await rewrite(0, '12,345 tokens')
+  await rewrite(1, 'Pondering')
+  await check('working')
+  await rewrite(1, 'Thinking')
+  await check('thinking')
+  await step.evaluate(s => { s.dataset.state = 'busy' })
+  await check('read')
   // The diagnostic build lists what it saw, the unknown labels first, without any finished label.
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'done|Private summary' })
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
     '<p>Private message</p><div data-testid="response-status-announcer">Claude is responding</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
-  await page.getByRole('button', { name: 'Phrases: 6' }).click()
+  await page.getByRole('button', { name: 'Phrases: 9' }).click()
   assert.deepEqual((await phrases.inputValue()).split('\n'), ['? | busy | Something new', 'code | busy | Editing',
-    'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude is responding'])
+    'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude is responding',
+    'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
   await page.getByRole('button', { name: 'Clear' }).click()
   await page.getByRole('button', { name: /^Phrases/ }).click()
   await phrases.waitFor({ state: 'hidden' })
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Reading' })
   await check('read')
+  await page.locator('[data-testid="code-working-line"]').evaluate(line => line.remove())
   await step.evaluate(s => { s.dataset.state = 'done' })
   await check('working')
   await step.evaluate(s => { s.dataset.state = 'busy' })

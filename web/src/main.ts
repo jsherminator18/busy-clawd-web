@@ -1,6 +1,6 @@
 import { FRAME_MS } from '../../hooks/motion'
 import { createTracker } from './activity'
-import { findComposer, isSession, observedAttributes, readSignals } from './claude'
+import { findComposer, inWorkingLine, isSession, observedAttributes, readSignals } from './claude'
 import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
@@ -30,7 +30,8 @@ function mount() {
   let frame = 0
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
-    if (!records.some(({ target }) => target !== canvas && !debug?.root.contains(target))) return
+    if (!records.some(({ type, target }) => type === 'characterData' ? inWorkingLine(target)
+      : target !== canvas && !debug?.root.contains(target))) return
     // Steps also come and go while the tab is in the background, where nothing is drawn.
     if (isSession()) debug?.collect()
     schedule()
@@ -80,7 +81,7 @@ function mount() {
   }
 
   mutations.observe(document.documentElement, {
-    childList: true, subtree: true,
+    childList: true, subtree: true, characterData: true,
     attributeFilter: observedAttributes,
   })
   const listeners = new AbortController()

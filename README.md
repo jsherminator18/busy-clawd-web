@@ -35,7 +35,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 
 - **Claude Code sessions only:** he stays hidden in regular Claude.ai chats, and on the page for starting a new session, which already has a Claude of its own. The script still loads there, because moving between pages doesn't reload them.
 - **He follows the stop button.** He works while it is visible and rests shortly after it goes.
-- **He matches the step Claude is on:** a command, an edit, reading or searching, the web, or an agent. He goes by the label of the newest step, such as "Running a command". Between steps, or when he doesn't know the label, he thinks for a second and then types. That typing is only for show. Labels are only recognised in English.
+- **He matches the step Claude is on:** a command, an edit, reading or searching, the web, or an agent. He goes by the label of the newest step, such as "Running a command". Between steps, he thinks for as long as the line with the timer and token count says "Thinking". With nothing to go by, or a label he doesn't know, he thinks for a second and then types. That typing is only for show. Labels are only recognised in English.
 - **He doesn't celebrate yet,** because a finished response and a cancelled one look the same to him.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
 - **He never gets in the way:** clicks pass straight through him.
@@ -44,7 +44,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 
 ## Privacy
 
-He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", to pick a scene. Claude may have worded that label. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list of labels) and asks for no special userscript permissions.
+He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens" and "Thinking", to pick a scene. Claude may have worded that label. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list of labels) and asks for no special userscript permissions.
 
 ## Development
 
@@ -57,7 +57,7 @@ npm run build
 
 **If he doesn't appear,** use `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer`, `no room` or `not in a session`. Both builds share one identity, so use one at a time.
 
-**To help him learn more steps,** work as usual with the debug script and then click **Phrases** on the badge. It lists the step labels and states seen in that tab, with the labels he has no scene for first, marked `?`. It leaves out messages, replies and the labels of finished steps. Claude may have worded some labels, so read the list before sharing it. The list is kept in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
+**To help him learn more steps,** work as usual with the debug script and then click **Phrases** on the badge. It lists the step labels, states and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`. It leaves out messages, replies and the labels of finished steps. Claude may have worded some labels, so read the list before sharing it. The list is kept in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
 
 | Command | What it does |
 |---|---|

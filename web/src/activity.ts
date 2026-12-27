@@ -1,5 +1,5 @@
 /** A kind of step that has its own scene. */
-export type Step = 'command' | 'code' | 'read' | 'web' | 'team'
+export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team'
 export type Activity = 'idle' | 'working' | 'replying' | 'done' | Step
 
 export type Signals = {

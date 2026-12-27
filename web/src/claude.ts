@@ -28,6 +28,10 @@ const steps: readonly (readonly [RegExp, Step])[] = [
   [/^running\b/i, 'command'],
 ]
 
+// The line under a running turn: a timer, then slots such as "1.5K tokens" and "Thinking".
+const workingLine = '[data-testid="code-working-line"]'
+const workingSlot = workingLine + ' .epitaxy-status-slot'
+
 // How far from a bare input its stop button can be, in pixels.
 const nearby = 80
 
@@ -91,9 +95,16 @@ function readStep(): Step | undefined {
   return stepFor(label)
 }
 
+/** Whether a text change is in the working line. Its words can change without any element or attribute changing. */
+export const inWorkingLine = (node: Node): boolean => !!node.parentElement?.closest(workingLine)
+
+const readSlots = (): string[] =>
+  Array.from(document.querySelectorAll(workingSlot), slot => slot.textContent?.trim() ?? '')
+
 /**
  * For the diagnostic build: the state of every step, with its label unless it is done. A finished label sums up the
  * work, which says more about the project than about the step. The page's own status line counts only in its plain form.
+ * Numbers in the working line are masked, or every token count would be a new entry.
  */
 export function readStates(): string[][] {
   const states: string[][] = []
@@ -103,6 +114,9 @@ export function readStates(): string[][] {
     const state = key.slice(0, split)
     const label = key.slice(split + 1).trim()
     if (split > 0 && label) states.push(state === 'done' ? ['state', state] : ['step', state, label])
+  }
+  for (const text of readSlots()) {
+    if (text) states.push(['working line', text.slice(0, 60).replace(/\d[\d.,]*[kmb]?\b/gi, '#')])
   }
   const status = document.querySelector('[data-testid="response-status-announcer"]')?.textContent?.trim() ?? ''
   if (/^Claude [a-z ]{1,40}$/.test(status)) states.push(['status', status])
@@ -125,6 +139,6 @@ export function readSignals(anchor: HTMLElement): Signals {
   // Only structural controls are sampled. Stream and completion are unverified.
   if (controls.length > 1) return { generating: false, reset: true }
   if (!controls.length) return { generating: false }
-  const step = readStep()
+  const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)
   return step ? { generating: true, step } : { generating: true }
 }

@@ -18,7 +18,7 @@ test('uses the original scenes and motion modules without the desktop client', (
 test('original scenes produce drawable rectangles across consecutive turns', () => {
   const scene = createScene()
   for (const activity of ['idle', 'working', 'replying', 'done', 'idle', 'working',
-    'command', 'code', 'read', 'web', 'team']) {
+    'thinking', 'command', 'code', 'read', 'web', 'team']) {
     const frames = new Set()
     for (let i = 0; i < 180; i++) {
       const parts = scene(activity, i, false)
@@ -46,4 +46,14 @@ test('reduced motion has stable poses with distinct idle and busy frames', () =>
 test('every kind of step has its own pose', () => {
   const poses = ['working', 'command', 'code', 'read', 'web', 'team'].map(a => JSON.stringify(createScene()(a, 0, true)))
   assert.equal(new Set(poses).size, poses.length)
+})
+
+test('keeps thinking for as long as Claude does, and types only when there is nothing to show', () => {
+  const after = activity => {
+    const scene = createScene()
+    let parts
+    for (let i = 0; i < 180; i++) parts = scene(activity, i, false)
+    return JSON.stringify(parts)
+  }
+  assert.notEqual(after('thinking'), after('working'))
 })

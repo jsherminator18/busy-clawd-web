@@ -8,6 +8,7 @@ import type { Activity } from './activity'
 const acts: Record<Activity, Doing['act']> = {
   idle: 'idle',
   working: 'think',
+  thinking: 'think',
   replying: 'reply',
   done: 'done',
   command: 'command',
