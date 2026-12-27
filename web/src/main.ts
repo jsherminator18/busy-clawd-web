@@ -1,12 +1,17 @@
+import { nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
+import { HEIGHT, WIDTH } from '../../hooks/pixels'
 import { createTracker } from './activity'
-import { findComposer, inWorkingLine, isSession, observedAttributes, readSignals } from './claude'
+import { findComposer, inWorkingLine, isSession, isStopControl, observedAttributes, readSignals } from './claude'
 import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
 
 declare const DIAGNOSTICS: boolean
+
+// How soon after being told to stop a response has to end to count as stopped, in milliseconds.
+const stopsWithin = 3000
 
 if (location.origin === 'https://claude.ai' && window.top === window &&
     !document.querySelector('canvas[data-busy-clawd]')) {
@@ -23,6 +28,10 @@ function mount() {
   canvas.hidden = true
   document.body.append(canvas)
   let renderer: ReturnType<typeof createRenderer> = null
+  let scene = createScene()
+  let session = ''
+  let arrival: number | undefined
+  let stoppedAt = -Infinity
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let anchor: HTMLElement | null = null
   let tracker = createTracker()
@@ -57,8 +66,15 @@ function mount() {
       resize.disconnect()
       anchor = current
       renderer?.pause()
-      renderer = anchor ? createRenderer(canvas, FRAME_MS, createScene()) : null
       if (anchor) resize.observe(anchor)
+    }
+    // The page may replace the message box at any time. Only another session has him turn up again.
+    if (anchor && session !== location.pathname) {
+      session = location.pathname
+      arrival = nextArrival(arrival)
+      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival })
+      renderer?.pause()
+      renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()
     }
     if (!canvas.isConnected) document.body.append(canvas)
@@ -68,7 +84,7 @@ function mount() {
       report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
-    const { activity, delay } = tracker.update(readSignals(anchor), now)
+    const { activity, delay } = tracker.update({ ...readSignals(anchor), stopped: now - stoppedAt < stopsWithin }, now)
     report(activity)
     renderer.show(activity, motion.matches)
     clearTimeout(timer)
@@ -89,6 +105,18 @@ function mount() {
   for (const event of ['transitionend', 'animationend', 'scroll']) {
     document.addEventListener(event, schedule, { capture: true, signal })
   }
+  document.addEventListener('click', event => {
+    if (isStopControl(event.target)) stoppedAt = performance.now()
+  }, { capture: true, signal })
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') stoppedAt = performance.now()
+  }, { capture: true, signal })
+  // He only watches for clicks. They still go to whatever is behind him.
+  document.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || canvas.hidden) return
+    const { left, top, width, height } = canvas.getBoundingClientRect()
+    scene.press((event.clientX - left) * WIDTH / width, (event.clientY - top) * HEIGHT / height)
+  }, { capture: true, passive: true, signal })
   motion.addEventListener('change', schedule, { signal })
   window.addEventListener('resize', schedule, { signal })
   window.addEventListener('popstate', resetTurn, { signal })

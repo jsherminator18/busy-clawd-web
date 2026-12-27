@@ -4,12 +4,26 @@ import { build } from 'esbuild'
 
 // Exercise the same TypeScript import graph as the userscript, without Claude Code.
 const result = await build({
-  entryPoints: ['web/src/scene.ts'], tsconfig: 'web/tsconfig.json',
-  platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
+  stdin: {
+    contents: `export { createScene } from './scene'
+      export { frame } from '../../hooks/scenes'
+      export { ARRIVALS } from '../../hooks/arrivals'`,
+    resolveDir: 'web/src', loader: 'ts',
+  },
+  tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
 })
-const { createScene: create } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+const { createScene: create, frame, ARRIVALS } =
+  await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 // Always the same computers, so that only the activity makes a difference.
-const createScene = (random = () => 0) => create(random)
+const createScene = options => create({ random: () => 0, ...options })
+
+/** Plays an activity for a number of frames, and answers the last picture. */
+function play(scene, activity, frames, each = () => {}) {
+  let parts
+  for (let i = 0; i < frames; i++) each(parts = scene.frame(activity, i, false), i)
+  return JSON.stringify(parts)
+}
+const still = (activity, scene = createScene()) => JSON.stringify(scene.frame(activity, 0, true))
 
 test('uses the original scenes and motion modules without the desktop client', () => {
   const paths = Object.keys(result.metafile.inputs)
@@ -18,62 +32,115 @@ test('uses the original scenes and motion modules without the desktop client', (
 })
 
 test('original scenes produce drawable rectangles across consecutive turns', () => {
-  const scene = createScene()
-  for (const activity of ['idle', 'working', 'replying', 'done', 'idle', 'working',
-    'thinking', 'command', 'code', 'read', 'web', 'team']) {
+  const scene = createScene({ arrives: 0 })
+  for (const activity of ['idle', 'working', 'done', 'idle', 'working', 'stopped', 'working',
+    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'stopped', 'thinking', 'done']) {
     const frames = new Set()
-    for (let i = 0; i < 180; i++) {
-      const parts = scene(activity, i, false)
+    play(scene, activity, 180, parts => {
       for (const [x, y, w, h, color] of parts) {
         assert.ok([x, y, w, h].every(Number.isFinite))
         assert.ok(w > 0 && h > 0)
         assert.equal(typeof color, 'string')
       }
       if (parts.length) frames.add(JSON.stringify(parts))
-    }
-    if (activity !== 'idle') assert.ok(frames.size > 1, activity)
-    else assert.ok(frames.size > 0)
+    })
+    assert.ok(frames.size > 1, activity)
   }
 })
 
 test('reduced motion has stable poses with distinct idle and busy frames', () => {
-  const scene = createScene()
-  const still = activity => JSON.stringify(scene(activity, 0, true))
-  const idle = still('idle')
-  const working = still('working')
+  const scene = createScene({ arrives: 0 })
+  const idle = still('idle', scene)
+  const working = still('working', scene)
   assert.notEqual(idle, working)
-  assert.equal(still('working'), working)
+  assert.equal(still('working', scene), working)
+  for (const over of ['done', 'stopped']) assert.equal(still(over, scene), idle)
+  scene.press(30, 40)
+  assert.equal(still('idle', scene), idle)
 })
 
 test('every kind of step has its own pose', () => {
-  const poses = ['working', 'command', 'code', 'read', 'web', 'team'].map(a => JSON.stringify(createScene()(a, 0, true)))
+  const poses = ['working', 'command', 'code', 'read', 'web', 'message', 'team'].map(activity => still(activity))
   assert.equal(new Set(poses).size, poses.length)
 })
 
 test('keeps thinking for as long as Claude does, and types only when there is nothing to show', () => {
-  const after = activity => {
+  assert.notEqual(play(createScene(), 'thinking', 180), play(createScene(), 'working', 180))
+})
+
+test('thinks on his feet first, and at his desk with his last work on the screen after that', () => {
+  assert.equal(still('thinking'), JSON.stringify(frame('ponder', 18, 1, undefined, undefined, 0, undefined, false, { beat: 0, isResting: true })))
+  const after = work => {
     const scene = createScene()
-    let parts
-    for (let i = 0; i < 180; i++) parts = scene(activity, i, false)
-    return JSON.stringify(parts)
+    still('idle', scene)
+    if (work) still(work, scene)
+    return still('thinking', scene)
   }
-  assert.notEqual(after('thinking'), after('working'))
+  assert.equal(new Set([undefined, 'code', 'web'].map(after)).size, 3)
 })
 
 test('takes another computer for each response and keeps it until the response ends', () => {
   // Any two different computers look different while he does the same thing.
-  const poses = [0, 0.25, 0.5, 0.75].map(value => {
-    const scene = createScene(() => value)
-    scene('idle', 0, true)
-    return JSON.stringify(scene('command', 0, true))
-  })
+  const poses = [0, 0.25, 0.5, 0.75].map(value => still('command', createScene({ random: () => value })))
   assert.equal(new Set(poses).size, poses.length)
-  const scene = createScene(() => 0.5)
-  const pose = activity => JSON.stringify(scene(activity, 0, true))
-  const first = pose('command')
-  pose('code')
-  pose('working')
-  assert.equal(pose('command'), first)
-  pose('idle')
-  assert.notEqual(pose('command'), first)
+  const scene = createScene({ random: () => 0.5 })
+  const first = still('command', scene)
+  still('code', scene)
+  still('working', scene)
+  assert.equal(still('command', scene), first)
+  still('done', scene)
+  assert.notEqual(still('command', scene), first)
+})
+
+test('hops when a response is done, but waits at his desk when it was stopped', () => {
+  const [clay, furniture] = ['#d97757', '#7f958a']
+  const desk = parts => JSON.stringify(parts.filter(([, , , , color]) => color === furniture))
+  const end = activity => {
+    const scene = createScene()
+    const before = desk(JSON.parse(play(scene, 'command', 90)))
+    let hopped = false
+    let left = false
+    play(scene, activity, 240, parts => {
+      const hasDesk = desk(parts) !== '[]'
+      left ||= !hasDesk
+      const feet = parts.filter(([, , , , color]) => color === clay).map(([, y, , h]) => y + h)
+      hopped ||= !hasDesk && feet.length > 0 && Math.max(...feet) < 48
+    })
+    return { hopped, left, keptDesk: desk(JSON.parse(play(scene, 'command', 90))) === before }
+  }
+  assert.deepEqual(end('done'), { hopped: true, left: true, keptDesk: false })
+  assert.deepEqual(end('stopped'), { hopped: false, left: false, keptDesk: true })
+})
+
+test('turns up in each of the nine ways, and then stands there', () => {
+  assert.equal(ARRIVALS.length, 9)
+  const standing = play(createScene(), 'idle', 20)
+  const starts = ARRIVALS.map((_, arrives) => {
+    const scene = createScene({ arrives })
+    const early = play(scene, 'idle', 20)
+    assert.notEqual(early, standing)
+    return early
+  })
+  assert.equal(new Set(starts).size, starts.length)
+})
+
+test('answers a click on what is painted, and nowhere else', () => {
+  const after = (x, y) => {
+    const scene = createScene()
+    scene.frame('idle', 0, false)
+    scene.press(x, y)
+    return play(scene, 'idle', 25)
+  }
+  const plain = after(-1, -1)
+  assert.equal(after(90, 2), plain)
+  assert.notEqual(after(30, 38), plain)
+})
+
+test('passes the time only while someone is watching', () => {
+  const pictures = isWatched => {
+    const seen = new Set()
+    play(createScene({ isWatched: () => isWatched }), 'idle', 300, parts => seen.add(JSON.stringify(parts)))
+    return seen.size
+  }
+  assert.ok(pictures(true) > pictures(false) + 5)
 })

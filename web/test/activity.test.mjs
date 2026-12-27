@@ -11,26 +11,9 @@ function replay(steps) {
 
 const ready = { generating: false }
 const generating = { generating: true }
-const streaming = { generating: true, streaming: true }
-const succeeded = { generating: false, succeeded: true }
+const reset = { generating: false, reset: true }
 
-test('tracks a verified streaming turn and celebrates completion once', () => {
-  replay([
-    [0, succeeded, 'idle'],
-    [10, generating, 'working'],
-    [20, streaming, 'replying'],
-    [30, generating, 'replying'],
-    [40, ready, 'replying', 180],
-    [100, succeeded, 'done', 900],
-    [500, succeeded, 'done', 500],
-    [1000, succeeded, 'idle'],
-    [1010, { generating: true, succeeded: true }, 'working'],
-    [1020, succeeded, 'working', 180],
-    [1200, succeeded, 'idle'],
-  ])
-})
-
-test('settles a replaced stop control and returns to idle after consecutive turns', () => {
+test('a response is done once the stop control has been gone for a moment, and only once', () => {
   replay([
     [0, ready, 'idle'],
     [10, generating, 'working'],
@@ -38,57 +21,34 @@ test('settles a replaced stop control and returns to idle after consecutive turn
     [100, generating, 'working'],
     [110, ready, 'working', 180],
     [289, ready, 'working', 1],
-    [290, ready, 'idle'],
-    [300, generating, 'working'],
-    [310, ready, 'working', 180],
-    [490, ready, 'idle'],
-    [500, succeeded, 'idle'],
+    [290, ready, 'done'],
+    [5000, ready, 'done'],
+    [5010, generating, 'working'],
+    [5020, ready, 'working', 180],
+    [5200, ready, 'done'],
   ])
 })
 
-test('resets immediately and suppresses the outgoing control until it is removed', () => {
+test('tells a stopped response from a finished one', () => {
   replay([
     [0, generating, 'working'],
-    [10, streaming, 'replying'],
-    [20, { generating: true, reset: true, succeeded: true }, 'idle'],
-    [30, generating, 'idle'],
-    [40, ready, 'idle'],
-    [50, succeeded, 'idle'],
-    [60, generating, 'working'],
+    [10, { generating: true, stopped: true }, 'working'],
+    [20, { generating: false, stopped: true }, 'working', 180],
+    [200, { generating: false, stopped: true }, 'stopped'],
+    [9000, ready, 'stopped'],
+    [9010, generating, 'working'],
   ])
 })
 
-test('a reset during settling clears the pending turn', () => {
+test('ambiguous controls reset a turn quietly', () => {
   replay([
     [0, generating, 'working'],
     [10, ready, 'working', 180],
-    [20, { generating: false, reset: true }, 'idle'],
-    [30, succeeded, 'idle'],
-  ])
-})
-
-test('a regenerated response interrupts the previous celebration', () => {
-  replay([
-    [0, generating, 'working'],
-    [10, { generating: true, succeeded: true }, 'done', 900],
-    [20, generating, 'done', 890],
-    [30, ready, 'done', 880],
+    [20, reset, 'idle'],
+    [30, ready, 'idle'],
     [40, generating, 'working'],
-    [50, succeeded, 'done', 900],
-    [950, ready, 'idle'],
-  ])
-})
-
-test('navigation, a missing composer and ambiguous controls reset a turn quietly', () => {
-  replay([
-    [0, { generating: false, streaming: true }, 'idle'],
-    [10, streaming, 'replying'],
-    [20, { ...succeeded, reset: true }, 'idle'],
-    [30, succeeded, 'idle'],
-    [40, generating, 'working'],
-    [50, ready, 'working', 180],
-    [60, { generating: false, reset: true }, 'idle'],
-    [70, generating, 'working'],
+    [50, reset, 'idle'],
+    [300, ready, 'idle'],
   ])
 })
 
@@ -100,8 +60,8 @@ test('follows each step and goes back to thinking in between', () => {
     [30, ready, 'code', 180],
     [40, { generating: true, step: 'code' }, 'code'],
     [50, generating, 'working'],
-    [60, { generating: true, step: 'read' }, 'read'],
-    [70, ready, 'read', 180],
-    [250, ready, 'idle'],
+    [60, { generating: true, step: 'thinking' }, 'thinking'],
+    [70, ready, 'thinking', 180],
+    [250, ready, 'done'],
   ])
 })

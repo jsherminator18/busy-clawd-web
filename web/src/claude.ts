@@ -24,9 +24,13 @@ const steps: readonly (readonly [RegExp, Step])[] = [
   [/^(running|starting|launching|waiting)\b.*\b((sub-?)?agents?|workflows?)\b/i, 'team'],
   [/^(browsing|fetching)\b|^(searching|opening|reading)\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
   [/^(editing|writing|creating)\b/i, 'code'],
-  [/^(reading|searching|finding|listing|viewing)\b/i, 'read'],
+  [/^(reading|searching|finding|listing|viewing|loading|checking)\b/i, 'read'],
+  [/^(sending|messaging|replying|commenting)\b/i, 'message'],
   [/^running\b/i, 'command'],
 ]
+
+// Housekeeping that shows nothing worth acting out. Any other step he doesn't know gets the terminal, as on the desktop.
+const quiet = /\b(to-?dos?|tasks?|plan|chapters?)\b|^(asking|waiting)\b/i
 
 // The line under a running turn: a timer, then slots such as "1.5K tokens" and "Thinking".
 const workingLine = '[data-testid="code-working-line"]'
@@ -38,7 +42,7 @@ const nearby = 80
 // Attributes that can change what the selectors match or what is visible.
 export const observedAttributes = ['aria-label', 'aria-hidden', 'data-testid', 'contenteditable', 'class',
   'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert',
-  'data-state', 'data-morph-key', 'data-tool-anchor']
+  'data-state', 'data-morph-key', 'data-tool-anchor', 'data-turn-working']
 
 /**
  * He only belongs in a Claude Code session. The page for starting one already has a Claude of its own.
@@ -86,13 +90,13 @@ function areaWithStop(input: HTMLElement, stop: string): HTMLElement {
 /** The scene for a step's label, if he knows it. */
 export const stepFor = (label: string): Step | undefined => steps.find(([pattern]) => pattern.test(label))?.[1]
 
-/** The newest step, while it is running and its label is one he knows. */
+/** The newest step, while it is running. */
 function readStep(): Step | undefined {
   const row = [...document.querySelectorAll(stepRow)].at(-1)
   if (row?.getAttribute('data-state') !== 'busy') return undefined
   const key = row.querySelector(`[data-morph-key^="${busyLabel}"]`)?.getAttribute('data-morph-key')
   const label = key?.slice(busyLabel.length).trim() ?? ''
-  return stepFor(label)
+  return stepFor(label) ?? (label && !quiet.test(label) ? 'command' : undefined)
 }
 
 /** Whether a text change is in the working line. Its words can change without any element or attribute changing. */
@@ -123,6 +127,10 @@ export function readStates(): string[][] {
   return states
 }
 
+/** Whether a click is on a button that stops Claude. */
+export const isStopControl = (target: EventTarget | null): boolean =>
+  target instanceof Element && !!target.closest(`button:is(${stopControl}, ${codeStopControl})`)
+
 export function readSignals(anchor: HTMLElement): Signals {
   const codeComposer = anchor.matches(codeInput) || anchor.querySelector(codeInput)
   const stop = `button:is(${codeComposer ? stopControl + ', ' + codeStopControl : stopControl})` +
@@ -136,9 +144,11 @@ export function readSignals(anchor: HTMLElement): Signals {
     return anchor.contains(control) || (rect.bottom > top - nearby && rect.top < bottom + nearby)
   })
 
-  // Only structural controls are sampled. Stream and completion are unverified.
   if (controls.length > 1) return { generating: false, reset: true }
-  if (!controls.length) return { generating: false }
+  // The stop button can make way for the send button while a message is being typed, but the working line stays.
+  if (!controls.length && !(codeComposer && document.querySelector(workingLine + '[data-turn-working="true"]'))) {
+    return { generating: false }
+  }
   const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)
   return step ? { generating: true, step } : { generating: true }
 }

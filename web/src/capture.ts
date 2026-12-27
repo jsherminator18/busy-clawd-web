@@ -1,0 +1,108 @@
+// Only the diagnostic build includes this file.
+// It keeps the outline of the few parts of the page he can't act out yet, with everything but common interface words masked.
+
+const topics: Readonly<Record<string, RegExp>> = {
+  agents: /\b(sub-?)?agents?\b/i,
+  compacting: /\bcompact(ing|ed|ion)?\b/i,
+  connection: /\b(offline|reconnect(ing|ed)?|(dis)?connect(ion|ed|ing)|network)\b/i,
+  background: /\bbackground\b/i,
+  ending: /\b(stopped|interrupted|failed|errors?|overloaded|limit reached)\b/i,
+}
+export const topicNames: readonly string[] = [...Object.keys(topics), 'usage']
+
+const words = new Set((`a an the and or of in on at to for by with from no not is are was be it its you your i
+  agent agents subagent subagents sub task tasks command commands background shell shells workflow workflows step steps
+  running run ran runs start started starting launch launched launching wait waiting working work thinking think
+  compact compacting compacted compaction conversation context session message messages response responding reply
+  connection connect connected connecting disconnected reconnect reconnecting reconnected offline online network lost
+  error errors fail failed failing stop stopped stopping interrupted cancel canceled cancelled overloaded
+  done finish finished complete completed success succeeded ended ending exit exited code
+  usage limit limits reached hour hours hr minute minutes min second seconds sec day days week weekly daily resets reset
+  pm am token tokens used left remaining try trying again retry retrying retries attempt later now soon
+  claude something went wrong view show hide open close expand collapse details more less all output
+  up out back continue resume paused pause queued pending busy active idle new`).split(/\s+/))
+
+/** Keeps common interface words, and the shape of the rest. */
+export const mask = (text: string): string => text
+  .replace(/\d[\d.,:]*/g, '#')
+  .replace(/[\p{L}\p{M}\p{N}_][\p{L}\p{M}\p{N}_'’-]*/gu, word => words.has(word.toLowerCase()) ? word : '…')
+  .replace(/…(\s*…)+/g, '…')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+// What people and Claude write, and the lists of their work.
+const contentSelector = 'aside, h1, h2, h3, pre, code, textarea, input, script, style, svg, canvas, .cm-editor, ' +
+  '[data-cds="Prose"], [data-cds="UserMessage"], [data-testid="user-message"], [data-cds="MessageActions"], ' +
+  '[data-cds="ChatComposerEditor"], [data-composer-placeholder], [data-perf-region="header"], [data-busy-clawd-status]'
+const container = '[data-cds="TurnStatus"], [data-cds="ChatComposerNotices"], [role="alert"], [role="dialog"]'
+// The values of these come from the page's code.
+const codeValues = /^(role|data-cds|data-state|data-testid|data-perf-region|data-turn-working|data-busy|aria-(hidden|live|busy|expanded))$/
+const maxTries = 6
+const maxLength = 4000
+
+function describe(element: Element): string {
+  const attributes: string[] = []
+  for (const { name, value } of element.attributes) {
+    if (name === 'class') {
+      const kept = value.split(/\s+/).filter(token => /^(epitaxy|cds)-[a-z-]{1,40}$/.test(token))
+      if (kept.length) attributes.push(`class="${kept.join(' ')}"`)
+    } else if (/^(data-|aria-|role$|hidden$|inert$)/.test(name) && !/^data-(base-ui|dd)-/.test(name)) {
+      const isCode = codeValues.test(name) && /^[a-z][a-z_-]{0,40}$/i.test(value)
+      const shown = isCode ? value : mask(value)
+      // An id or a style with no words left in it says nothing.
+      attributes.push(/[a-z]/i.test(shown) ? `${name}="${shown}"` : name)
+    }
+  }
+  return [element.localName, ...attributes].join(' ')
+}
+
+export function outline(element: Element): string {
+  if (element.matches(contentSelector)) return ''
+  const inside = Array.from(element.childNodes, node =>
+    node instanceof Element ? outline(node) : node.nodeType === Node.TEXT_NODE ? mask(node.nodeValue ?? '') : '').join('')
+  return `<${describe(element)}>${inside}</${element.localName}>`
+}
+
+function around(element: Element): Element {
+  const known = element.closest(container)
+  if (known) return known
+  let best = element
+  for (let level = 0; level < 5; level++) {
+    const parent = best.parentElement
+    if (!parent || parent.matches('main, body') || outline(parent).length > 1200) break
+    best = parent
+  }
+  return best
+}
+
+function place(element: Element): string {
+  const names: string[] = []
+  for (let up = element.parentElement; up; up = up.parentElement) {
+    const name = up.getAttribute('data-testid') ?? up.getAttribute('data-perf-region') ?? up.getAttribute('data-cds')
+    if (name && /^[a-z][a-z_-]{0,40}$/i.test(name)) names.unshift(name)
+  }
+  return names.join(' > ')
+}
+
+/** Adds what it finds to `found`, which has a list for each topic. */
+export function capture(found: Map<string, string[]>): void {
+  const keep = (topic: string, element: Element) => {
+    const kept = found.get(topic) ?? []
+    if (kept.length >= maxTries) return
+    const part = `in ${place(element) || 'page'}: ${outline(element)}`.slice(0, maxLength)
+    if (!kept.includes(part)) found.set(topic, [...kept, part])
+  }
+  const usage = document.querySelector('button[aria-label^="Usage" i]')
+  if (usage) keep('usage', usage)
+
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
+    node instanceof Element && node.matches(contentSelector) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const element = node instanceof Element ? node : node.parentElement
+    const text = node instanceof Element ? node.getAttribute('aria-label') : node.nodeValue
+    if (!element || !text || text.length > 200) continue
+    for (const [topic, pattern] of Object.entries(topics)) {
+      if ((found.get(topic)?.length ?? 0) < maxTries && pattern.test(text)) keep(topic, around(element))
+    }
+  }
+}

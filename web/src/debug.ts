@@ -1,21 +1,33 @@
-import { readStates, stepFor } from './claude'
+import { capture, topicNames } from './capture'
+import { isSession, readStates, stepFor } from './claude'
 
 // Only the diagnostic build includes this file.
 const storageKey = 'busy-clawd-phrases'
+const partsKey = 'busy-clawd-page-parts'
+const captureEvery = 500
 const maxEntries = 400
 
-function load(): string[] {
+function load(key: string): string[] {
   try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
+    const saved: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]')
     return Array.isArray(saved) ? saved.filter(entry => typeof entry === 'string') : []
   } catch {
     return []
   }
 }
 
-/** A status badge, and a list of the step labels and page states seen in this tab. Nothing leaves the browser. */
+/**
+ * A status badge, and a list of the step labels, page states and masked page parts seen in this tab. Nothing leaves the
+ * browser.
+ */
 export function createDebug() {
-  const seen = new Set(load())
+  const seen = new Set(load(storageKey))
+  const parts = new Map<string, string[]>()
+  for (const entry of load(partsKey)) {
+    const [topic, part] = JSON.parse(entry) as [string, string]
+    parts.set(topic, [...parts.get(topic) ?? [], part])
+  }
+  let captureTimer = 0
   const root = document.createElement('div')
   root.dataset.busyClawdStatus = ''
   Object.assign(root.style, {
@@ -48,17 +60,23 @@ export function createDebug() {
   root.append(panel, status, toggle)
 
   const show = () => {
-    toggle.textContent = `Phrases: ${seen.size}`
+    toggle.textContent = `Phrases: ${seen.size} · Page parts: ${parts.size}/${topicNames.length}`
     // Labels without a scene come first. They are the ones to add.
     const lines = [...seen].map(entry => {
       const [kind, state, label] = JSON.parse(entry) as string[]
       return kind === 'step' ? `${stepFor(label) ?? '?'} | ${state} | ${label}` : `${kind} | ${state}`
     })
-    list.value = lines.sort((a, b) => Number(b.startsWith('?')) - Number(a.startsWith('?')) || a.localeCompare(b)).join('\n')
+    lines.sort((a, b) => Number(b.startsWith('?')) - Number(a.startsWith('?')) || a.localeCompare(b))
+    const missing = topicNames.filter(topic => !parts.has(topic))
+    lines.push('', `Page parts not seen yet: ${missing.join(', ') || 'none'}`)
+    for (const [topic, found] of parts) lines.push('', `== ${topic} ==`, ...found)
+    list.value = lines.join('\n')
   }
   const save = () => {
     try {
       sessionStorage.setItem(storageKey, JSON.stringify([...seen]))
+      const entries = [...parts].flatMap(([topic, found]) => found.map(part => JSON.stringify([topic, part])))
+      sessionStorage.setItem(partsKey, JSON.stringify(entries))
     } catch { /* The list still works until the page is reloaded. */ }
     show()
   }
@@ -68,6 +86,7 @@ export function createDebug() {
   })
   clear.addEventListener('click', () => {
     seen.clear()
+    parts.clear()
     save()
   })
   // Keys pressed in the list are not for the page: Escape would stop Claude.
@@ -85,6 +104,15 @@ export function createDebug() {
       const before = seen.size
       for (const entry of readStates()) if (seen.size < maxEntries) seen.add(JSON.stringify(entry))
       if (seen.size !== before) save()
+      // Going over the whole page takes longer, so it is done less often.
+      captureTimer ||= window.setTimeout(() => {
+        captureTimer = 0
+        if (!isSession()) return
+        const count = () => [...parts.values()].flat().length
+        const known = count()
+        capture(parts)
+        if (count() !== known) save()
+      }, captureEvery)
     },
   }
 }

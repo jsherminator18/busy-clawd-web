@@ -4,8 +4,8 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>He blinks and passes the time</td>
-<td align="center" width="33%"><img src="docs/thinking-again.gif" alt="Clawd sits at his desk under a thought bubble"><br><b>Claude starts</b><br>He thinks at his laptop</td>
+<td align="center" width="33%"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>24 small idles, and a nap after five quiet minutes</td>
+<td align="center" width="33%"><img src="docs/thinking.gif" alt="Clawd stands under a thought bubble"><br><b>Claude starts</b><br>He thinks on his feet, and later at his desk</td>
 <td align="center" width="33%"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>No step to show</b><br>He types after about a second</td>
 </tr>
 <tr>
@@ -34,17 +34,19 @@ If your manager doesn't offer to install the script, create a new script in it, 
 ## Good to know
 
 - **Claude Code sessions only:** he stays hidden in regular Claude.ai chats, and on the page for starting a new session, which already has a Claude of its own. The script still loads there, because moving between pages doesn't reload them.
-- **He follows the stop button.** He works while it is visible and rests shortly after it goes.
-- **He matches the step Claude is on:** a command, an edit, reading or searching, the web, or an agent. He goes by the label of the newest step, such as "Running a command". Between steps, he thinks for as long as the line with the timer and token count says "Thinking". With nothing to go by, or a label he doesn't know, he thinks for a second and then types. That typing is only for show. Labels are only recognised in English.
-- **He doesn't celebrate yet,** because a finished response and a cancelled one look the same to him.
+- **He follows the stop button,** and the line with the timer and token count. He works while either shows that Claude is busy.
+- **He matches the step Claude is on:** a command, an edit, reading or searching, the web, a message, or an agent. He goes by the label of the newest step, such as "Running a command". A step he doesn't know gets the terminal. Between steps, he thinks for as long as the line with the timer and token count says "Thinking", with his last work still on the screen. With nothing to go by, he thinks for a second and then types. That typing is only for show. Labels are only recognised in English.
+- **He hops when a response is done.** If you stop it with the button or Escape, he waits at his desk for half a minute instead. He can't tell when a response ended in an error, so he may hop then too.
+- **He turns up in one of nine ways** when you open a session or reload.
+- **Click him** and he smiles, and waves if his hands are free.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
-- **He never gets in the way:** clicks pass straight through him.
-- **Reduced motion** keeps him still.
-- Outfits, helpers beside him, click reactions and messages are only in the [desktop plugin](docs/desktop-plugin.md).
+- **He never gets in the way:** clicks on him still reach whatever is behind him.
+- **Reduced motion** keeps him still, also when he is clicked.
+- **Only in the [desktop plugin](docs/desktop-plugin.md):** the wardrobe, minis beside him, messages between agents and sessions, and the scenes for compacting, a lost connection, being out of usage and commands left running in the background.
 
 ## Privacy
 
-He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens" and "Thinking", to pick a scene. Claude may have worded that label. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list of labels) and asks for no special userscript permissions.
+He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens" and "Thinking", to pick a scene. Claude may have worded that label. He notices clicks on himself and on the stop button, and the Escape key. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list) and asks for no special userscript permissions.
 
 ## Development
 
@@ -57,7 +59,7 @@ npm run build
 
 **If he doesn't appear,** use `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer`, `no room` or `not in a session`. Both builds share one identity, so use one at a time.
 
-**To help him learn more steps,** work as usual with the debug script and then click **Phrases** on the badge. It lists the step labels, states and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`. It leaves out messages, replies and the labels of finished steps. Claude may have worded some labels, so read the list before sharing it. The list is kept in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
+**To help him learn more,** work as usual with the debug script and then click **Phrases** on the badge. It lists the step labels, states and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`. Below them are the parts of the page he can't act out yet: agents, compacting, a lost connection, background commands, how a response ended, and usage. The debug script picks these up by itself when they appear, and the button shows how many of the six it has. It keeps only their markup and common interface words, and masks everything else with `…` and numbers with `#`. The list leaves out messages, replies and the labels of finished steps. Claude may have worded some labels, so read the list before sharing it. The list is kept in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
 
 | Command | What it does |
 |---|---|
@@ -81,7 +83,7 @@ The browser code is in `web/`. It reuses the desktop plugin's motion and drawing
 The automated tests use synthetic pages, so these help when Claude.ai changes or he doesn't appear. Use Chromium with Tampermonkey or Firefox with Violentmonkey, and keep CSP enabled.
 
 - Check new and existing Claude Code sessions, and that he hides in regular chats and before a new session starts. Reload, navigate, resize, change zoom and switch themes. Confirm one Clawd and no blocked controls.
-- Use synthetic input. Check idle, generation, cancellation, retry and normal completion. Confirm that a short control replacement does not flicker.
+- Use synthetic input. Check idle, generation, cancellation, retry and normal completion, and that he hops only after the last. Confirm that a short control replacement does not flicker.
 - Switch tabs while generating. Check for a smooth return, then enable reduced motion and verify a static pose.
 - If the script never starts, compare a temporary local copy with `@grant none` against the default header with the grant line omitted. Restore the default afterward. Never disable browser protections.
 

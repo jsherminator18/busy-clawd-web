@@ -17,8 +17,8 @@ for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
       ['sandbox', 'DOM'], ['inject-into', 'content'],
     ])
     assert.doesNotMatch(bundle, /claude-code|unsafeWindow|\beval\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|document\.cookie/)
-    // Only the diagnostic build keeps a list of labels, in this tab.
-    assert.equal(/sessionStorage|Phrases/.test(bundle), file.includes('debug'))
+    // Only the diagnostic build keeps a list of labels and page parts, in this tab.
+    assert.equal(/sessionStorage|Phrases|Page parts/.test(bundle), file.includes('debug'))
     assert.doesNotMatch(bundle, /sourceMappingURL|new Function\(/)
   })
 }
