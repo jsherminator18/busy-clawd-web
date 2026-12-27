@@ -5,6 +5,9 @@ import { readSignals } from '../src/claude.ts'
 // The browser test covers the selectors against real markup.
 function composer(...controls) {
   return {
+    matches: selector => selector.includes('fieldset'),
+    contains: () => true,
+    getBoundingClientRect: () => ({ top: 0, bottom: 0 }),
     querySelector: () => null,
     querySelectorAll: () => controls,
     get textContent() { assert.fail('Activity detection must not read text') },
@@ -16,6 +19,7 @@ function composer(...controls) {
 const stopControl = ({ excluded = false, rendered = true, visible = true } = {}) => ({
   closest: () => excluded ? {} : null,
   checkVisibility: () => visible,
+  getBoundingClientRect: () => ({ top: 0, bottom: 0 }),
   getClientRects: () => rendered ? [{}] : [],
 })
 

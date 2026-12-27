@@ -10,10 +10,15 @@ const excludedContainer = '[hidden], [aria-hidden="true"], [inert], ' +
   '[contenteditable="true" i], [contenteditable=""], [contenteditable="plaintext-only" i]'
 
 const composerRoot = '[data-cds="ChatComposer"], [data-perf-region="composer"]'
-const knownInput = '[data-testid="code-prompt-input"], [data-testid="chat-input"], [data-message-box]'
+const codeInput = '[data-testid="code-prompt-input"]'
+const knownInput = codeInput + ', [data-testid="chat-input"], [data-message-box]'
 const editorSelector = 'textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]'
 const sendControl = 'button:is([aria-label="Send" i], [aria-label="Send message" i], [data-testid="code-prompt-send"], ' +
   standardStop + ')'
+const hiddenEditor = '[hidden], [inert], [aria-hidden="true"], [role="search"]'
+
+// How far from a bare input its stop button can be, in pixels.
+const nearby = 80
 
 // Attributes that can change what the selectors match or what is visible.
 export const observedAttributes = ['aria-label', 'aria-hidden', 'data-testid', 'contenteditable', 'class',
@@ -24,7 +29,7 @@ export function findComposer(): HTMLElement | null {
   const candidates = new Set<HTMLElement>()
   let best = 0
   for (const editor of document.querySelectorAll<HTMLElement>(editorSelector)) {
-    if (editor.closest('[hidden], [inert], [aria-hidden="true"], [role="search"]')) continue
+    if (editor.closest(hiddenEditor)) continue
     const root = editor.closest<HTMLElement>(composerRoot)
     const legacy = editor.closest<HTMLElement>('[data-testid="chat-input"]')
     const known = editor.matches(knownInput) || !!legacy
@@ -44,15 +49,30 @@ export function findComposer(): HTMLElement | null {
   return candidates.size === 1 ? [...candidates][0] : null
 }
 
+/** The nearest area around a bare input that has a stop button, without taking in another editor. */
+function areaWithStop(input: HTMLElement, stop: string): HTMLElement {
+  if (input.matches(composerRoot + ', fieldset, form, [role="form"]')) return input
+  for (let area = input.parentElement; area && !area.matches('main, body'); area = area.parentElement) {
+    for (const editor of area.querySelectorAll(editorSelector)) {
+      if (!input.contains(editor) && !editor.closest(hiddenEditor)) return input
+    }
+    if (area.querySelector(stop)) return area
+  }
+  return input
+}
+
 export function readSignals(anchor: HTMLElement): Signals {
-  const codeComposer = anchor.querySelector('[data-testid="code-prompt-input"]')
-  const stop = codeComposer ? stopControl + ', ' + codeStopControl : stopControl
-  const controls = Array.from(anchor.querySelectorAll(`button:is(${stop}):not(:disabled, [aria-disabled="true"])`))
-    .filter(control =>
-      !control.closest(excludedContainer) &&
-      control.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false &&
-      control.getClientRects().length > 0
-    )
+  const codeComposer = anchor.matches(codeInput) || anchor.querySelector(codeInput)
+  const stop = `button:is(${codeComposer ? stopControl + ', ' + codeStopControl : stopControl})` +
+    ':not(:disabled, [aria-disabled="true"])'
+  const { top, bottom } = anchor.getBoundingClientRect()
+  const controls = Array.from(areaWithStop(anchor, stop).querySelectorAll(stop)).filter(control => {
+    if (control.closest(excludedContainer) || control.getClientRects().length === 0 ||
+        control.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) return false
+    // Outside the anchor, only a button right beside it belongs to it.
+    const rect = control.getBoundingClientRect()
+    return anchor.contains(control) || (rect.bottom > top - nearby && rect.top < bottom + nearby)
+  })
 
   // Only structural controls are sampled. Stream and completion are unverified.
   return controls.length > 1 ? { generating: false, reset: true } : { generating: controls.length === 1 }

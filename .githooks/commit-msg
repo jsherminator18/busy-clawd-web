@@ -18,7 +18,7 @@ additions() {
   cat "$1"
   git diff --cached --name-only
   # Only check additions so an existing disclosure can be removed.
-  git diff --cached --no-ext-diff --no-textconv -U0 | sed -n '/^+/p'
+  git diff --cached --no-color --no-ext-diff --no-textconv -U0 | sed -n '/^+/p'
 }
 
 # Commits belong to the account owner alone, with no co-authors or links to AI chats.

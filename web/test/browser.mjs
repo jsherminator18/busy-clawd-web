@@ -94,6 +94,33 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   })
   await check('idle')
   await marker.waitFor({ state: 'visible' })
+  // Without a fieldset, the stop button can sit beside the input, in a form or in plain containers.
+  const input = '<div data-testid="chat-input"><div class="ProseMirror" contenteditable="true"><br></div></div>'
+  const bare = '<div data-testid="chat-input" class="ProseMirror" contenteditable="true"><br></div>'
+  const stop = '<div><button aria-label="Stop response"></button></div>'
+  const place = async html => {
+    await page.locator('main').evaluate((m, value) => { m.innerHTML = value }, html)
+    await aligned('[data-testid="chat-input"]')
+  }
+  const top = () => marker.evaluate(c => c.style.top)
+  for (const html of [`<form>${input}${stop}</form>`, `<div>${input}${stop}</div>`, `<div><div>${bare}</div>${stop}</div>`]) {
+    await place(html)
+    await check('working')
+    const before = await top()
+    await label(page.locator('button'), 'Voice')
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 60)))
+    await check('working') // A brief gap is not the end of a turn.
+    await check('idle')
+    assert.equal(await top(), before)
+  }
+  // Another editor's stop button, or one far from the input, does not count.
+  for (const [html, gap] of [[`<div>${input}<section><textarea></textarea>${stop}</section></div>`, '0px'],
+    [`<div>${input}${stop}</div>`, '200px']]) {
+    await place(html)
+    await page.locator('button').evaluate((b, margin) => { b.style.marginTop = margin }, gap)
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 300)))
+    await check('idle')
+  }
   // A stop button inside the message itself is content, and "Stop" alone is too vague outside Claude Code.
   await page.locator('main').evaluate(m => {
     m.innerHTML = '<fieldset><div class="ProseMirror" contenteditable="true"><button aria-label="Stop response"></button></div>' +

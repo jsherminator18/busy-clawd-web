@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - '.githooks/**'
       - 'hooks/**'
       - 'types/**'
       - 'package*.json'
