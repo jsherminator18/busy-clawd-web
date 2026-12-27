@@ -15,6 +15,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Only the history is used, to list what changed.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       # Release the file that was tested instead of building it again with write access.
       - uses: actions/download-artifact@v8
         with:
@@ -44,6 +49,16 @@ jobs:
 
           Fan-made. Not made, endorsed or supported by Anthropic. Clawd and the Claude logo belong to Anthropic.
           NOTES
+          # List the commits since the last release that changed the script itself.
+          if previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_SHA"); then
+            changes=$(git log --no-merges --format='- %s' "$previous..$GITHUB_SHA" -- \
+              web/src web/build.mjs web/icon.png hooks ':!hooks/*.test.tsx')
+            if [ -n "$changes" ]; then
+              printf "\n## What's changed\n\n%s\n" "$changes" >> notes.md
+            fi
+            printf '\n[All commits since %s](https://github.com/%s/compare/%s...%s)\n' \
+              "$previous" "$GH_REPO" "$previous" "$tag" >> notes.md
+          fi
           gh release create "$tag" busy-clawd-web.user.js --target "$GITHUB_SHA" \
             --title "Busy Clawd Web $version" --notes-file notes.md
           echo "Published $tag on the Releases page." >> "$GITHUB_STEP_SUMMARY"
