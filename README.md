@@ -40,7 +40,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 - **He puts on his nightcap** when the usage button in the sidebar says 100%, and **squashes text on his laptop** while the conversation is compacted. The nightcap hasn't been seen on the real page yet.
 - **He turns up in one of nine ways** when you open a session or reload.
 - **A mini Clawd stands beside him for each agent,** up to five if the message box is wide enough. With agents still at work after the response, he stays at his desk to watch them.
-- **A small terminal** stands beside him while a command runs in the background and he isn't at his desk.
+- **A small terminal** stands beside him while a command runs in the background and he isn't at his desk. It shows whether the command failed.
 - **He looks for a signal** when your computer goes offline while Claude is working. The browser only notices when the network itself is gone, not when Claude can't be reached for another reason.
 - **Click him** and he smiles, and waves if his hands are free.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
@@ -50,7 +50,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 
 ## Privacy
 
-He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens", "Thinking" and "2 subagents working", to pick a scene. Claude may have worded that label. He also reads the page's announcement of how a response ended, and the percentage on the usage button. He notices clicks on himself and on the stop button, and the Escape key. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list) and asks for no special userscript permissions.
+He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens", "Thinking" and "2 subagents working", to pick a scene. Claude may have worded that label. He also reads the page's announcement of how a response ended, the few words with which it says that a background command is over, and the percentage on the usage button. He notices clicks on himself and on the stop button, and the Escape key. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list) and asks for no special userscript permissions.
 
 ## Development
 

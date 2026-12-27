@@ -1,4 +1,4 @@
-import type { Ending, Sighting, Signals, Step } from './activity'
+import type { Ending, Notice, Sighting, Signals, Step } from './activity'
 import { visibleRect } from './placement.ts'
 
 // Everything that depends on the markup of Claude.ai lives here.
@@ -34,7 +34,7 @@ const steps: readonly (readonly [RegExp, Step])[] = [
 ]
 
 // Housekeeping that shows nothing worth acting out. Any other step he doesn't know gets the terminal, as on the desktop.
-const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting|stopping)$|\bstill running$/i
+const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting|stopping)$|^stopping task\b|\bstill running$/i
 // Only a running command has this button, whatever Claude calls the command. It comes a moment after the step starts.
 const commandButton = 'button[aria-label^="Run in background" i]'
 
@@ -153,6 +153,15 @@ export function readCrew(): Sighting | undefined {
     agents: countOf(text, /\b(\d+) (?:sub-?)?agents? (?:working|running)\b/i),
     commands: countOf(text, /\b(\d+) (?:background )?commands? running\b/i),
   }
+}
+
+/** The latest row about a command that ran in the background, such as "Background command failed". */
+export function readNotice(): Notice | undefined {
+  const row = Array.from(document.querySelectorAll('[data-testid="task-row-open"] [data-morph-key]'))
+    .filter(label => /^background command\b/i.test(label.textContent?.trim() ?? '')).at(-1)
+  if (!row) return undefined
+  const how = /\b(failed|stopped)\b/i.exec(row.textContent ?? '')?.[1].toLowerCase()
+  return how === 'failed' || how === 'stopped' ? { row, how } : { row }
 }
 
 /**

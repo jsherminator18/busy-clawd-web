@@ -1,7 +1,7 @@
 import { nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
 import { createCrew, createTracker, isResting } from './activity'
-import { findComposer, inStatusText, isSession, isStopControl, observedAttributes, readCrew, readSignals } from './claude'
+import { findComposer, inStatusText, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals } from './claude'
 import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
@@ -87,7 +87,7 @@ function mount() {
       report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
-    const { crew, delay: crewDelay } = crewTracker.update(readCrew(), now)
+    const { crew, delay: crewDelay } = crewTracker.update(readCrew(), now, readNotice())
     const signals = { ...readSignals(anchor), agents: crew.agents }
     // The page itself doesn't mention it, and goes on as if Claude can be heard.
     if (signals.generating && !navigator.onLine) signals.step = 'offline'
@@ -95,7 +95,7 @@ function mount() {
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
     const { activity, delay } = tracker.update(signals, now)
     isBusy = !isResting(activity)
-    report(activity + (crew.agents ? ` + ${crew.agents} agents` : '') + (crew.hasShell ? ' + background command' : ''))
+    report(activity + (crew.agents ? ` + ${crew.agents} agents` : '') + (crew.hasShell ? ' + background command' : crew.shellEnd ? ` + command ${crew.shellEnd}` : ''))
     renderer.show(activity, motion.matches, crew, room)
     clearTimeout(timer)
     const next = Math.min(delay ?? Infinity, crewDelay ?? Infinity)

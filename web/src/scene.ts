@@ -4,7 +4,7 @@ import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, move
 import type { Live } from '../../hooks/motion'
 import { COMPUTERS, frame, JUMP, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
 import type { Part } from '../../hooks/scenes'
-import { isResting, nobody } from './activity'
+import { isResting, isSameCrew, nobody } from './activity'
 import type { Activity } from './activity'
 
 /** The work he does himself. It stays on his screen while he thinks about what is next. */
@@ -65,7 +65,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     while (helpers.length < count) helpers.push(born++)
     hadShell ||= crew.hasShell
     return { act: act(still), task, computer, helpers, born,
-      ...(hadShell && { shell: crew.hasShell ? 'running' as const : 'completed' as const }) }
+      ...(hadShell && { shell: crew.hasShell ? 'running' as const : crew.shellEnd ?? 'completed' as const }) }
   }
   const draw = (live: Live): readonly Part[] => {
     greet(live, false)
@@ -76,7 +76,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   return {
     frame(nextActivity: Activity, frameIndex: number, nextReduced: boolean, nextCrew = nobody, nextRoom = 0): readonly Part[] {
       room = nextRoom
-      const isSameCrew = crew.agents === nextCrew.agents && crew.hasShell === nextCrew.hasShell
+      const isNews = !isSameCrew(crew, nextCrew)
       crew = nextCrew
       if (!live || activity !== nextActivity || reduced !== nextReduced) {
         // One computer for the whole response, and never the one he had last. But if he is still waiting at his desk
@@ -98,7 +98,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         }
         reduced = nextReduced
         previousFrame = 0
-      } else if (!isSameCrew) {
+      } else if (isNews) {
         if (reduced) live = begin(doing(true))
         else hear(live, doing())
       }

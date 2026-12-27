@@ -1,5 +1,5 @@
 import { HELPER_WIDTH, WIDTH, HEIGHT as height, type Part } from '../../hooks/pixels.ts'
-import { nobody } from './activity.ts'
+import { isSameCrew, nobody } from './activity.ts'
 import type { Activity, Crew } from './activity'
 
 export function createRenderer(
@@ -65,7 +65,7 @@ export function createRenderer(
   }
 
   const show = (nextActivity: Activity, nextReduced: boolean, nextCrew = nobody, nextRoom = 0) => {
-    if (crew.agents !== nextCrew.agents || crew.hasShell !== nextCrew.hasShell || room !== nextRoom) {
+    if (!isSameCrew(crew, nextCrew) || room !== nextRoom) {
       crew = nextCrew
       room = nextRoom
       drawnFrame = -1

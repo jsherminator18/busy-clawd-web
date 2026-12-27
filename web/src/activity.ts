@@ -5,9 +5,15 @@ export type Ending = 'done' | 'stopped'
 /** He is `spent` while there is no usage left. Like the endings and `idle`, that lasts until the next response starts. */
 export type Activity = 'idle' | 'spent' | 'working' | Ending | Step
 
+/** How a command that ran in the background ended, unless it simply finished. */
+export type Cut = 'failed' | 'stopped'
+/** The latest row the page has about such a command. */
+export type Notice = { row: object; how?: Cut }
 /** What goes on beside Claude's own work: how many agents are at it, and whether a command runs in the background. */
-export type Crew = { agents: number; hasShell: boolean }
+export type Crew = { agents: number; hasShell: boolean; shellEnd?: Cut }
 export const nobody: Crew = { agents: 0, hasShell: false }
+export const isSameCrew = (a: Crew, b: Crew): boolean =>
+  a.agents === b.agents && a.hasShell === b.hasShell && a.shellEnd === b.shellEnd
 /**
  * What the page says about them: how many there are of each, or only how many tasks there are together. `started` is how
  * many agents the steps that are still running have started, also those that are done by now.
@@ -68,6 +74,9 @@ export function createCrew() {
   let known = unknown
   let crew = nobody
   let seenAt = 0
+  let hadShell = false
+  // The row that was the latest while a command still ran. It is about an earlier one.
+  let earlier: object | undefined
 
   /** Nobody comes back: whoever wasn't there the last time can only be an agent if one has started since. */
   const among = (tasks: number, started: number): number => {
@@ -76,7 +85,7 @@ export function createCrew() {
   }
 
   return {
-    update(seen: Sighting | undefined, nowMs: number): { crew: Crew; delay: number | null } {
+    update(seen: Sighting | undefined, nowMs: number, notice?: Notice): { crew: Crew; delay: number | null } {
       const left = seenAt + crewStaysMs - nowMs
       if (seen) {
         seenAt = nowMs
@@ -90,6 +99,14 @@ export function createCrew() {
       } else if (left <= 0) {
         known = unknown
         crew = nobody
+      }
+      // With only one command, there is no need to wait once the page says that it is over.
+      const isOver = !seen && known.commands === 1 && notice && notice.row !== earlier
+      if (crew.hasShell && !isOver) {
+        hadShell = true
+        if (seen) earlier = notice?.row
+      } else if (hadShell && notice && notice.row !== earlier) {
+        crew = { agents: crew.agents, hasShell: false, ...(notice.how && { shellEnd: notice.how }) }
       }
       const isThere = crew.agents > 0 || crew.hasShell
       return { crew, delay: !isThere ? null : seen ? crewStaysMs : left }

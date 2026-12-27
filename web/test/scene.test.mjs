@@ -187,3 +187,16 @@ test('a small terminal stands beside him while a command runs in the background'
   assert.ok(right(run(true, 90)) > 0)
   assert.equal(right(run(false, 400)), 0)
 })
+
+test('the small terminal shows whether the command failed', () => {
+  const end = shellEnd => {
+    const scene = createScene()
+    let frame = 0
+    let parts
+    const run = (crew, frames) => { while (frames--) parts = scene.frame('idle', frame++, false, { agents: 0, ...crew }, 0) }
+    run({ hasShell: true }, 90)
+    run({ hasShell: false, ...(shellEnd && { shellEnd }) }, 24)
+    return JSON.stringify(parts.filter(([x]) => x >= 48))
+  }
+  assert.notEqual(end('failed'), end())
+})

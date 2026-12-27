@@ -252,6 +252,10 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Reading' })
   await rewrite(1, 'Thinking')
   await status.filter({ hasNotText: 'background' }).waitFor({ timeout: 8000 })
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend', '<div id="ended" data-testid="task-row-open">' +
+    '<span data-morph-key="done|">Background command failed</span></div>'))
+  await check('stopped + command failed')
+  await page.locator('#ended').evaluate(row => row.remove())
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
   await check('read')

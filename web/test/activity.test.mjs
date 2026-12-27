@@ -127,3 +127,20 @@ test('follows each step and goes back to thinking in between', () => {
     [250, ready, 'done'],
   ])
 })
+
+test('says how a background command ended, going by a new row only', () => {
+  const [running, first, second] = [{ agents: 0, commands: 1, started: 0 }, {}, {}]
+  const crew = createCrew()
+  const at = (seen, time, notice) => crew.update(seen, time, notice).crew
+  assert.deepEqual(at(undefined, 0, { row: first, how: 'failed' }), { agents: 0, hasShell: false })
+  assert.deepEqual(at(running, 10, { row: first, how: 'failed' }), { agents: 0, hasShell: true })
+  assert.deepEqual(at(undefined, 6000, { row: first, how: 'failed' }), { agents: 0, hasShell: false })
+  assert.deepEqual(at(undefined, 6100, { row: second, how: 'failed' }), { agents: 0, hasShell: false, shellEnd: 'failed' })
+  assert.deepEqual(at(running, 7000, { row: second, how: 'failed' }), { agents: 0, hasShell: true })
+  assert.deepEqual(at(undefined, 7100, { row: second, how: 'failed' }), { agents: 0, hasShell: true })
+  // With one command there is no wait. With more, another one may still be running.
+  const third = {}
+  assert.deepEqual(at(undefined, 7200, { row: third, how: 'stopped' }), { agents: 0, hasShell: false, shellEnd: 'stopped' })
+  assert.deepEqual(at({ agents: 0, commands: 2, started: 0 }, 8000, { row: third }), { agents: 0, hasShell: true })
+  assert.deepEqual(at(undefined, 8100, { row: {} }), { agents: 0, hasShell: true })
+})

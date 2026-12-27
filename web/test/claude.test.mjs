@@ -62,7 +62,7 @@ test('names the newest running step by its general label', t => {
     ['Loading tools', 'read'], ['Sending a message', 'message'],
     ['Thinking', 'thinking'], ['Compacting the conversation', 'compact'], ['Edited', 'code'],
     ['Ran 2 subagents, ran 2 commands, 1 still running', undefined], ['Report from subagent', 'read'],
-    ['Running subagent', 'team'], ['Stopping', undefined], ['Stopping the server', 'command'], ['Waiting for the build', 'command'],
+    ['Running subagent', 'team'], ['Stopping', undefined], ['Stopping task abc123', undefined], ['Stopping the server', 'command'], ['Waiting for the build', 'command'],
     // Claude's own words for a command.
     ['Render the arrivals', 'command'], ['Pushing', 'command'], ['Sync, then check the plan', 'command'],
     ['Read the failing log', 'read'], ['Write the tests', 'code'], ['Rewriting', 'command'],
