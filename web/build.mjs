@@ -15,6 +15,12 @@ const metadata = `// ==UserScript==
 // @inject-into  content
 // ==/UserScript==`
 
+// Script managers look here for a new version. Only builds on GitHub know their repository, so its address isn't in the
+// source. The diagnostic build isn't released, and must not be replaced by the normal one.
+const { GITHUB_REPOSITORY: repository } = process.env
+const latest = repository && `https://github.com/${repository}/releases/latest/download/busy-clawd-web.user.js`
+const updates = latest ? `// @updateURL    ${latest}\n// @downloadURL  ${latest}\n// ==/UserScript==` : '// ==/UserScript=='
+
 // Shown in the diagnostic build, where it tells one version from the next.
 const built = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
 
@@ -29,6 +35,6 @@ for (const diagnostics of [false, true]) {
     format: 'iife',
     target: 'es2023',
     footer: { js: `/*\n${license}*/` },
-    banner: { js: diagnostics ? metadata.replace('Animate Busy Clawd', 'Animate Busy Clawd with diagnostics') : metadata },
+    banner: { js: diagnostics ? metadata.replace('Animate Busy Clawd', 'Animate Busy Clawd with diagnostics') : metadata.replace('// ==/UserScript==', updates) },
   })
 }

@@ -1,7 +1,7 @@
 import { nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
 import { createCrew, createTracker, isResting } from './activity'
-import { findComposer, inStatusText, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals } from './claude'
+import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals } from './claude'
 import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
@@ -11,6 +11,10 @@ declare const DIAGNOSTICS: boolean
 
 // How soon after being told to stop a response has to end to count as stopped, in milliseconds.
 const stopsWithin = 3000
+// How long the page can still show the previous session after moving to another one.
+const opensWithin = 3000
+// How often the page is read while it changes. Text can stream in with every frame.
+const readEvery = 100
 
 if (location.origin === 'https://claude.ai' && window.top === window &&
     !document.querySelector('canvas[data-busy-clawd]')) {
@@ -31,6 +35,9 @@ function mount() {
   let session = ''
   let arrival: number | undefined
   let stoppedAt = -Infinity
+  let openedAt = -Infinity
+  let readAt = -Infinity
+  let readTimer = 0
   let isBusy = false
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let anchor: HTMLElement | null = null
@@ -44,7 +51,9 @@ function mount() {
       : target !== canvas && !debug?.root.contains(target))) return
     // Steps also come and go while the tab is in the background, where nothing is drawn.
     if (isSession()) debug?.collect()
-    schedule()
+    if (!readTimer && !document.hidden) {
+      readTimer = window.setTimeout(schedule, Math.max(0, readAt + readEvery - performance.now()))
+    }
   })
 
   function schedule() {
@@ -53,13 +62,16 @@ function mount() {
 
   function pause() {
     clearTimeout(timer)
+    clearTimeout(readTimer)
     cancelAnimationFrame(frame)
-    frame = 0
+    frame = readTimer = 0
     renderer?.pause()
   }
 
   function update(now: number) {
-    frame = 0
+    clearTimeout(readTimer)
+    frame = readTimer = 0
+    readAt = now
     if (document.hidden) return pause()
     const inSession = isSession()
     const current = inSession ? findComposer() : null
@@ -72,6 +84,7 @@ function mount() {
     // The page may replace the message box at any time. Only another session has him turn up again.
     if (anchor && session !== location.pathname) {
       session = location.pathname
+      openedAt = now
       arrival = nextArrival(arrival)
       scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival })
       renderer?.pause()
@@ -87,8 +100,15 @@ function mount() {
       report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
-    const { crew, delay: crewDelay } = crewTracker.update(readCrew(), now, readNotice())
-    const signals = { ...readSignals(anchor), agents: crew.agents }
+    const seen = readCrew()
+    const read = readSignals(anchor)
+    if (now - openedAt < opensWithin) {
+      // Whatever ends right after he turns up was probably going on in the previous session.
+      if (!seen) crewTracker = createCrew()
+      if (!read.generating) tracker = createTracker()
+    }
+    const { crew, delay: crewDelay } = crewTracker.update(seen, now, readNotice(), !seen && isScrolledAway())
+    const signals = { ...read, agents: crew.agents }
     // For when the page doesn't say how it ended.
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
     const { activity, delay } = tracker.update(signals, now)

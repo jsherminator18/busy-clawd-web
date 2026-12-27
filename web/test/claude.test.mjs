@@ -66,13 +66,15 @@ test('names the newest running step by its general label', t => {
     // Claude's own words for a command.
     ['Render the arrivals', 'command'], ['Pushing', 'command'], ['Sync, then check the plan', 'command'],
     ['Read the failing log', 'read'], ['Write the tests', 'code'], ['Rewriting', 'command'],
-    ['Tidying up', 'command'], ['Updating todos', undefined], ['', undefined], [undefined, undefined],
+    ['Tidying up', 'command'], ['Running the user agent tests', 'command'], ['Waiting for 2 agents', 'team'], ['Starting agent setup', 'command'],
+    ['Running 2 agents, running a command', 'team'], ['Updating todos', undefined], ['', undefined], [undefined, undefined],
   ]) assert.equal(step(row('busy', label)), expected, label)
   assert.equal(step(row('busy', 'Editing'), row('busy', 'Running a command')), 'command')
   assert.equal(step(row('busy', 'Editing'), row('done')), undefined)
   // The page lets a running command go on in the background, whatever the command is called.
   assert.equal(step(row('busy', 'Reading the log', true)), 'command')
   assert.equal(step(row('busy', 'Running an agent', true)), 'team')
+  assert.equal(step(row('busy', 'Running the agent tests', true)), 'command')
   // A step left running does not matter once Claude has stopped.
   showing(row('busy', 'Editing'))
   assert.deepEqual(readSignals(composer()), { generating: false, spent: false, ending: undefined })
@@ -96,7 +98,8 @@ test('takes the ending and the usage from what the page says', t => {
   t.after(() => { page = {} })
   const read = says => { page = says; return readSignals(composer()) }
   for (const [says, ending] of [['Claude is responding', undefined], ['Claude finished the response', 'done'],
-    ['Claude’s response was interrupted.', 'stopped'], ['Something else happened', 'stopped']]) {
+    ['Claude’s response was interrupted.', 'stopped'], ['Claude’s response failed.', 'stopped'],
+    ['Claude hat die Antwort beendet', undefined]]) {
     assert.equal(read({ says }).ending, ending, says)
   }
   for (const [amount, spent] of [['55%', false], ['100%', true]]) {
@@ -117,6 +120,7 @@ test('counts who else is at work', t => {
     ['12 subagents working', { agents: 12, commands: 0, started: 0 }],
     ['1 background command running', { agents: 0, commands: 1, started: 0 }, 'Running a command'],
     ['3 tasks running', { tasks: 3, started: 2 }, 'Ran 2 subagents, ran 2 commands, 1 still running'],
+    ['2 tasks running', { tasks: 2, started: 0 }, 'Running agent tests', 'Running the user agent check'],
     ['1 task running', { tasks: 1, started: 2 }, 'Running subagent', 'Ran a subagent, ran a command, 1 still running'],
   ]) assert.deepEqual(read(text, ...labels), expected, text)
   for (const text of ['1 task finished', 'Pondering']) assert.equal(read(text), undefined)

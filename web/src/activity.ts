@@ -85,7 +85,12 @@ export function createCrew() {
   }
 
   return {
-    update(seen: Sighting | undefined, nowMs: number, notice?: Notice): { crew: Crew; delay: number | null } {
+    /** While the end of the transcript `isAway`, the page can't tell that anything is over. */
+    update(seen: Sighting | undefined, nowMs: number, notice?: Notice, isAway = false): { crew: Crew; delay: number | null } {
+      if (!seen && isAway) {
+        seenAt = nowMs
+        return { crew, delay: null }
+      }
       const left = seenAt + crewStaysMs - nowMs
       if (seen) {
         seenAt = nowMs

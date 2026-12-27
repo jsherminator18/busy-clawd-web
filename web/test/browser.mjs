@@ -64,6 +64,12 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   assert.equal(await marker.evaluate(c => getComputedStyle(c).pointerEvents), 'none')
   assert.ok(await page.locator('.ProseMirror').evaluate(e => e === document.activeElement))
   await check('idle')
+  // What ends right after he turns up belongs to the previous session.
+  await label(page.locator('main button'), 'Stop response')
+  await check('working')
+  await page.locator('main button').evaluate(b => b.removeAttribute('aria-label'))
+  await check('idle')
+  await page.waitForTimeout(3000)
   const idle = await marker.evaluate(c => c.toDataURL())
   await label(page.locator('main button'), 'Stop response')
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, idle)
@@ -256,6 +262,24 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<span data-morph-key="done|">Background command failed</span></div>'))
   await check('stopped + command failed')
   await page.locator('#ended').evaluate(row => row.remove())
+  // With an earlier part of the transcript in view, the working line can be missing while the response goes on.
+  await label(button, 'Stop')
+  await check('thinking')
+  await announce('Claude is responding')
+  await page.locator('main').evaluate(m => {
+    const scroller = document.createElement('div')
+    scroller.dataset.testid = 'epitaxy-virtual-transcript'
+    Object.assign(scroller.style, { height: '20px', overflow: 'auto' })
+    scroller.append(document.createElement('div'))
+    scroller.firstChild.style.height = '900px'
+    m.append(scroller)
+  })
+  await label(button, 'Send')
+  await page.waitForTimeout(400)
+  await check('thinking')
+  await page.getByTestId('epitaxy-virtual-transcript').evaluate(s => { s.scrollTop = 900 })
+  await check('done')
+  await page.getByTestId('epitaxy-virtual-transcript').evaluate(s => s.remove())
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
   await check('read')
@@ -276,6 +300,12 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await check('command')
   assert.doesNotMatch(await names.inputValue(), /private/)
   await step.locator('button').evaluate(b => b.remove())
+  // Nor does it come back when the command fails.
+  await step.evaluate(s => { s.dataset.state = 'failed' })
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'failed|Read the private log' })
+  await page.waitForTimeout(150)
+  assert.doesNotMatch(await names.inputValue(), /private/)
+  await step.evaluate(s => { s.dataset.state = 'busy' })
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Reading' })
   await check('read')
   // The diagnostic build lists what it saw, the unknown labels first, without any finished label.
@@ -284,12 +314,16 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div data-cds="Prose">Private agent message</div>' +
     '<div data-cds="TurnStatus" data-state="done"><span data-morph-key="done|">Check the private error log</span></div>' +
     '<div data-perf-region="side_pane"><p>Connecting to session…</p></div>' +
-    '<div role="status" data-secret="Private agent 123" title="Private">Something went wrong with Private-notes.txt, 12% done</div>'))
+    '<div role="status" data-secret="Private agent 123" title="Private">Something went wrong with Private-notes.txt, 12% done</div>' +
+    '<div data-cds="TurnStatus" data-state="busy"><span data-morph-key="busy|">Asking for permission from Private</span></div>' +
+    '<section data-form><p>Delete the private notes?</p><button>Allow once</button><button>Deny</button></section>' +
+    '<section data-form><p>Which private color?</p><label>Private blue</label><button>Skip</button></section>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 17 · Page parts: 1/1' }).click()
+  await page.getByRole('button', { name: 'Phrases: 17 · Page parts: 3/3' }).click()
   const listed = await phrases.inputValue()
-  const [phraseList, missing, parts] = listed.split('\n\n')
+  const [phraseList, missing, ...found] = listed.split('\n\n')
+  const parts = found.join('\n\n')
   assert.deepEqual(phraseList.split('\n'), ['? | busy | Ran 2 subagents, 1 still running',
     '? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
     'command | busy | Running a command', 'compact | busy | Compacting session', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
@@ -299,7 +333,10 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   assert.match(missing, /^Script built: \d{4}-\d\d-\d\d \d\d:\d\d UTC\nPage parts not seen yet: none$/)
   assert.match(parts, /^== failure ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Something went wrong with ….…, #% done</div>'), parts)
+  assert.match(parts, /== permission ==\nin page: .*<button>Allow once<\/button><button>Deny<\/button>/)
+  assert.match(parts, /== question ==\nin page: .*<label>…<\/label><button>Skip<\/button>/)
   assert.doesNotMatch(listed, /private|notes/i)
+  await page.locator('[data-form]').evaluateAll(forms => forms.forEach(form => form.remove()))
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend', '<div id="failed" data-cds="TurnStatus" data-state="failed">' +
     '<span data-morph-key="failed|Running subagent">Running subagent</span></div>'))
   await page.waitForFunction(() => document.querySelector('[data-busy-clawd-status] textarea').value.includes('failed|Running subagent'))

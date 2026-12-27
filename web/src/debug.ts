@@ -108,14 +108,12 @@ export function createDebug() {
     collect() {
       let isChanged = false
       for (const name of readCommandNames()) {
-        const entry = JSON.stringify(['step', 'busy', name])
-        commands.add(entry)
-        isChanged = seen.delete(entry) || isChanged
+        commands.add(name)
+        for (const state of ['busy', 'failed']) isChanged = seen.delete(JSON.stringify(['step', state, name])) || isChanged
       }
       const before = seen.size
       for (const state of readStates()) {
-        const entry = JSON.stringify(state)
-        if (seen.size < maxEntries && !commands.has(entry)) seen.add(entry)
+        if (seen.size < maxEntries && !(state[0] === 'step' && commands.has(state[2]))) seen.add(JSON.stringify(state))
       }
       if (isChanged || seen.size !== before) save()
       // Going over the whole page takes longer, so it is done less often.

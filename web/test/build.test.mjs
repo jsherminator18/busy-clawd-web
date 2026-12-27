@@ -4,6 +4,9 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 const script = await readFile('dist/busy-clawd-web.user.js', 'utf8')
+// Only builds on GitHub know where new versions are.
+const repository = process.env.GITHUB_REPOSITORY
+const latest = repository && `https://github.com/${repository}/releases/latest/download/busy-clawd-web.user.js`
 const license = await readFile('LICENSE', 'utf8')
 
 for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
@@ -15,6 +18,7 @@ for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
     assert.deepEqual(directives.filter(([key]) => !['name','namespace','version','description'].includes(key)), [
       ['match', 'https://claude.ai/*'], ['run-at', 'document-idle'], ['noframes', ''],
       ['sandbox', 'DOM'], ['inject-into', 'content'],
+      ...(latest && !file.includes('debug') ? [['updateURL', latest], ['downloadURL', latest]] : []),
     ])
     assert.doesNotMatch(bundle, /claude-code|unsafeWindow|\beval\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|document\.cookie/)
     // Only the diagnostic build keeps a list of labels and page parts, in this tab.

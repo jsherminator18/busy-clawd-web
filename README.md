@@ -29,14 +29,14 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 
 If your manager doesn't offer to install the script, create a new script in it, replace everything there with the contents of the file and save.
 
-**To update him,** open the link again. **To remove him,** delete the script in your manager.
+**To update him,** open the link again. From the first version after 0.2.0, your manager also looks for new versions by itself, unless you turned that off. **To remove him,** delete the script in your manager.
 
 ## Good to know
 
 - **Claude Code sessions only:** he stays hidden in regular Claude.ai chats, and on the page for starting a new session, which already has a Claude of its own. The script still loads there, because moving between pages doesn't reload them.
 - **He follows the stop button,** and the line with the timer and token count. He works while either shows that Claude is busy.
 - **He matches the step Claude is on:** a command, an edit, reading or searching, the web, a message, or an agent. He goes by the label of the newest step, such as "Running a command". A step he doesn't know gets the terminal. Between steps, he thinks for as long as the line with the timer and token count says "Thinking", with his last work still on the screen. With nothing to go by, he thinks for a second and then types. That typing is only for show. Labels are only recognised in English.
-- **He hops when a response is done.** If you stop it, or it ends any other way, he waits at his desk for half a minute instead. He goes by the page's own announcement for screen readers.
+- **He hops when a response is done.** If you stop it, or the page says that it failed, he waits at his desk for half a minute instead. He goes by the page's own announcement for screen readers.
 - **He puts on his nightcap** when the usage button in the sidebar says 100%, and **squashes text on his laptop** while the conversation is compacted. The nightcap hasn't been seen on the real page yet.
 - **He turns up in one of nine ways** when you open a session or reload.
 - **A mini Clawd stands beside him for each agent,** up to five if the message box is wide enough. With agents still at work after the response, he stays at his desk to watch them.
@@ -49,7 +49,7 @@ If your manager doesn't offer to install the script, create a new script in it, 
 
 ## Privacy
 
-He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens", "Thinking" and "2 subagents working", to pick a scene. Claude may have worded that label. He also reads the page's announcement of how a response ended, the few words with which it says that a background command is over, and the percentage on the usage button. He notices clicks on himself and on the stop button, and the Escape key. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing (apart from the debug script's list) and asks for no special userscript permissions.
+He looks at the page's structure, such as where the message box is and whether a stop button is showing. While Claude works, he also reads the short label of the newest step, such as "Running a command", and the words beside the timer, such as "1.5K tokens", "Thinking" and "2 subagents working", to pick a scene. Claude may have worded that label. He also reads the page's announcement of how a response ended, the few words with which it says that a background command is over, and the percentage on the usage button. He notices clicks on himself and on the stop button, and the Escape key. He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests himself (your userscript manager asks GitHub for new versions), stores nothing (apart from the debug script's list) and asks for no special userscript permissions.
 
 ## Development
 
@@ -62,7 +62,7 @@ npm run build
 
 **If he doesn't appear,** use `dist/busy-clawd-web-debug.user.js` instead. It adds a status badge at the bottom right, such as `no unique composer`, `no room` or `not in a session`. Both builds share one identity, so use one at a time.
 
-**To help him learn more,** work as usual with the debug script and then click **Phrases** on the badge. It lists the step labels, states and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`. Below them are the parts of the page he can't act out yet: failed responses or agents. The debug script picks these up by itself when they appear, and the button shows whether it has any. It keeps only their markup and common interface words, and masks everything else with `…` and numbers with `#`. The list leaves out messages, replies and the labels of finished steps, and drops what Claude calls a command once it knows it is one. Claude may have worded some labels, so read the list before sharing it. The list is kept in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
+**To help him learn more,** work as usual with the debug script and then click **Phrases** on the badge. It lists the step labels, states and words beside the timer seen in that tab, with the labels he has no scene for first, marked `?`. Below them are the parts of the page he can't act out yet: failed responses or agents, requests for permission and questions from Claude. The debug script picks these up by itself when they appear, and the button shows how many of the three it has. It keeps only their markup and common interface words, and masks everything else with `…` and numbers with `#`. The list leaves out messages, replies and the labels of finished steps, and drops what Claude calls a command once it knows it is one. Claude may have worded some labels, so read the list before sharing it. The list is kept in the tab's session storage until you click **Clear** or close the tab, and is never sent anywhere.
 
 | Command | What it does |
 |---|---|
@@ -77,7 +77,7 @@ The browser code is in `web/`. It reuses the desktop plugin's motion and drawing
 ### Making a release
 
 1. Raise the version with `npm version patch --no-git-tag-version` (or `minor`), then commit and push to `main`.
-2. Check the built script and the release notes in `.github/workflows/release.yml` for personal data.
+2. Check the built script (the release also names this repository, as the place to look for new versions) and the release notes in `.github/workflows/release.yml` for personal data.
 3. On GitHub, open **Actions**, choose **Release userscript** and run it on `main`. If all userscript tests pass, it publishes the tested file and creates the version tag.
 
 ### Optional live checks

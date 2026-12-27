@@ -144,3 +144,13 @@ test('says how a background command ended, going by a new row only', () => {
   assert.deepEqual(at({ agents: 0, commands: 2, started: 0 }, 8000, { row: third }), { agents: 0, hasShell: true })
   assert.deepEqual(at(undefined, 8100, { row: {} }), { agents: 0, hasShell: true })
 })
+
+test('nothing is over while the end of the transcript is out of view', () => {
+  const crew = createCrew()
+  const both = { agents: 1, hasShell: true }
+  assert.deepEqual(crew.update({ agents: 1, commands: 1, started: 1 }, 0).crew, both)
+  // An earlier row can turn up again there.
+  assert.deepEqual(crew.update(undefined, 60000, { row: {}, how: 'failed' }, true), { crew: both, delay: null })
+  assert.deepEqual(crew.update(undefined, 60100).crew, both)
+  assert.deepEqual(crew.update(undefined, 65000).crew, { agents: 0, hasShell: false })
+})

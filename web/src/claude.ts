@@ -23,7 +23,8 @@ const busyLabel = 'busy|'
 const steps: readonly (readonly [RegExp, Step])[] = [
   [/^thinking\b/i, 'thinking'],
   [/^compacting\b/i, 'compact'],
-  [/^(running|starting|launching|waiting)\b.*\b((sub-?)?agents?|workflows?)\b/i, 'team'],
+  // Only the page's own words: Claude can call a command anything, such as "Running the agent tests".
+  [/^(running|starting|launching|waiting for) (an? |\d+ )?((sub-?)?agents?|workflows?)(?=$|[,:])/i, 'team'],
   [/^(brows(e|ing)|fetch|fetching)\b|^(search|open|read)(ing)?\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
   // The page can already say "Edited" while the step is still running.
   [/^(edit(ing|ed)?|writ(e|ing)|wrote|creat(e|ing|ed))\b/i, 'code'],
@@ -42,7 +43,11 @@ const commandButton = 'button[aria-label^="Run in background" i]'
 const workingLine = '[data-testid="code-working-line"]'
 const workingSlot = workingLine + ' .epitaxy-status-slot'
 
-// Says that Claude is responding, and then how that ended.
+// The page only keeps the rows near what is in view, and the working line is in the last one.
+const transcript = '[data-testid="epitaxy-virtual-transcript"]'
+const nearEnd = 200
+
+// Says that Claude is responding, and then how that ended. It stays when the transcript is scrolled.
 const announcer = '[data-testid="response-status-announcer"]'
 const usageButton = 'button[aria-label^="Usage" i]'
 
@@ -113,11 +118,19 @@ function readStep(): Step | undefined {
 
 const readAnnouncement = (): string => document.querySelector(announcer)?.textContent?.trim() ?? ''
 
-/** What the page says about how the last response ended. Only a finished one is an answer. */
+const isResponding = (): boolean => /\bis responding\b/i.test(readAnnouncement())
+
+/** What the page says about how the last response ended, unless it says so in words he doesn't know. */
 function readEnding(): Ending | undefined {
   const text = readAnnouncement()
-  if (!text || /\bresponding\b/i.test(text)) return undefined
-  return /\bfinished\b/i.test(text) ? 'done' : 'stopped'
+  if (/\bfinished\b/i.test(text)) return 'done'
+  return /\b(interrupted|stopped|cancell?ed|failed|errors?)\b/i.test(text) ? 'stopped' : undefined
+}
+
+/** Whether the last rows may be missing because an earlier part of the transcript is in view. */
+export function isScrolledAway(): boolean {
+  const scroller = document.querySelector(transcript)
+  return !!scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > nearEnd
 }
 
 /** Whether a usage window is full. */
@@ -145,7 +158,7 @@ export function readCrew(): Sighting | undefined {
   const text = readSlots().filter(slot => /\b((sub-?)?agents?|commands?|tasks?) (working|running)\b/i.test(slot)).at(-1)
   if (text === undefined) return undefined
   const started = Array.from(document.querySelectorAll(`${stepRow}[data-state="busy"] [data-morph-key^="${busyLabel}"]`),
-    label => countOf(label.getAttribute('data-morph-key') ?? '', /\b(?:ran|running) (an? |\d+ )?(?:sub-?)?agents?\b/i))
+    label => countOf(label.getAttribute('data-morph-key') ?? '', /\b(?:ran|running) (an? |\d+ )?(?:sub-?)?agents?(?=$|[,:])/i))
     .reduce((sum, count) => sum + count, 0)
   const tasks = countOf(text, /\b(\d+) tasks? running\b/i)
   return tasks ? { tasks, started } : {
@@ -213,7 +226,8 @@ export function readSignals(anchor: HTMLElement): Signals {
   if (controls.length > 1) return { generating: false, spent, reset: true }
   if (codeComposer && isCompacting()) return { generating: true, step: 'compact' }
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
-  if (!controls.length && !(codeComposer && document.querySelector(workingLine + '[data-turn-working="true"]'))) {
+  if (!controls.length && !(codeComposer &&
+      (document.querySelector(workingLine + '[data-turn-working="true"]') || (isResponding() && isScrolledAway())))) {
     return { generating: false, spent, ending: readEnding() }
   }
   const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)

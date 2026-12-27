@@ -3,6 +3,9 @@
 
 const topics: Readonly<Record<string, RegExp>> = {
   failure: /\b(errors?|overloaded|limit reached|went wrong|response failed|((sub-?)?agents?|tasks?) (failed|stopped|cancell?ed|killed|interrupted))\b/i,
+  // The page words these. They can be on a button, or say what Claude is waiting for.
+  permission: /^((always )?allow( (once|always|for (this|the) [a-z]+|all [a-z]+))?|deny|don['’]t allow|reject|decline)$|\b(needs?|waiting for|requests?|asking for) (your )?(permission|approval)\b/i,
+  question: /^(skip( questions?)?|submit( answers?)?|other|something else|type something( else)?\.?|chat about this)$|\b(needs?|waiting for) your (input|answers?|response|reply)\b|^claude (has|asked|is asking) (you )?(an? |\d+ )?questions?\b/i,
 }
 export const topicNames: readonly string[] = Object.keys(topics)
 
@@ -16,6 +19,8 @@ const words = new Set((`a an the and or of in on at to for by with from no not i
   usage limit limits reached hour hours hr minute minutes min second seconds sec day days week weekly daily resets reset
   pm am token tokens used left remaining try trying again retry retrying retries attempt later now soon
   claude something went wrong view show hide open close expand collapse details more less all output
+  allow allowed always once deny denied permission permissions approval approve reject decline ask asked asking question questions
+  answer answers skip submit other option options choose select selected input needs need wants this
   up out back continue resume paused pause queued pending busy active idle new`).split(/\s+/))
 
 /** Keeps common interface words, and the shape of the rest. */
@@ -82,11 +87,13 @@ function place(element: Element): string {
 
 /**
  * Claude words the labels of its steps, so an "error" in one says nothing about the page. Only an agent's step that failed
- * does. The working line is made like a step, but its words are the page's own.
+ * does. A step can hold the buttons of a prompt, though. The working line is made like a step, but its words are the
+ * page's own.
  */
-function isOnlyWording(topic: string, element: Element): boolean {
+function isOnlyWording(topic: string, element: Element, text: string): boolean {
   const step = element.closest('[data-cds="TurnStatus"], [data-cds="TurnStatusStep"]')
-  return topic === 'failure' && !!step && !step.closest('[data-testid="code-working-line"]')
+  if (!step || step.closest('[data-testid="code-working-line"]')) return false
+  return topic === 'failure' || text.length > 30 || !element.closest('button')
 }
 
 /** Adds what it finds to `found`, which has a list for each topic. */
@@ -108,7 +115,7 @@ export function capture(found: Map<string, string[]>): void {
     const text = node instanceof Element ? node.getAttribute('aria-label') : node.nodeValue
     if (!element || !text || text.length > 200) continue
     for (const [topic, pattern] of Object.entries(topics)) {
-      if ((found.get(topic)?.length ?? 0) < maxTries && pattern.test(text) && !isOnlyWording(topic, element)) keep(topic, around(element))
+      if ((found.get(topic)?.length ?? 0) < maxTries && pattern.test(text) && !isOnlyWording(topic, element, text)) keep(topic, around(element))
     }
   }
 }
