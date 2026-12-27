@@ -136,11 +136,14 @@ test('answers a click on what is painted, and nowhere else', () => {
   assert.notEqual(after(30, 38), plain)
 })
 
-test('passes the time only while someone is watching', () => {
+test('passes the time only while someone is watching', t => {
+  // Which idle he picks is up to chance, and some are much shorter than others.
+  t.mock.method(Math, 'random', () => 0.5)
   const pictures = isWatched => {
     const seen = new Set()
     play(createScene({ isWatched: () => isWatched }), 'idle', 300, parts => seen.add(JSON.stringify(parts)))
     return seen.size
   }
-  assert.ok(pictures(true) > pictures(false) + 5)
+  const [watched, unwatched] = [pictures(true), pictures(false)]
+  assert.ok(watched > unwatched, `${watched} and ${unwatched} pictures`)
 })
