@@ -22,6 +22,7 @@ async function fixture(t, file) {
     body: '<!doctype html><main></main>',
   }))
   await page.goto('https://claude.ai/code')
+  await page.evaluate(() => history.pushState({}, '', '/code/session_example'))
   const session = await page.context().newCDPSession(page)
   const { frameTree } = await session.send('Page.getFrameTree')
   const { executionContextId } = await session.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id })
@@ -68,15 +69,15 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await aligned('fieldset')
   await page.locator('main').evaluate((m, html) => m.insertAdjacentHTML('beforeend', html), composer)
   await marker.waitFor({ state: 'hidden' })
-  await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/code/example'); m.innerHTML = html }, composer)
+  await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/code/session_example'); m.innerHTML = html }, composer)
   await marker.waitFor({ state: 'visible' })
   assert.equal(await marker.count(), 1)
-  // Chat has the same kind of composer, and is reached without a reload.
-  for (const path of ['/new', '/chat/example', '/codes']) {
+  // Chat and the page for a new session have the same kind of composer, and are reached without a reload.
+  for (const path of ['/new', '/chat/example', '/code', '/code/', '/code/projects/browse']) {
     await page.locator('main').evaluate((m, [to, html]) => { history.pushState({}, '', to); m.innerHTML = html }, [path, composer])
-    await check('not Claude Code')
+    await check('not in a session')
     await marker.waitFor({ state: 'hidden' })
-    await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/code/example'); m.innerHTML = html }, composer)
+    await page.locator('main').evaluate((m, html) => { history.pushState({}, '', '/code/session_example'); m.innerHTML = html }, composer)
     await check('idle')
     await marker.waitFor({ state: 'visible' })
   }

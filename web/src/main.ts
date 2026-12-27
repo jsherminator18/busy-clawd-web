@@ -1,6 +1,6 @@
 import { FRAME_MS } from '../../hooks/motion'
 import { createTracker } from './activity'
-import { findComposer, isClaudeCode, observedAttributes, readSignals } from './claude'
+import { findComposer, isSession, observedAttributes, readSignals } from './claude'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
@@ -63,8 +63,8 @@ function mount() {
   function update(now: number) {
     frame = 0
     if (document.hidden) return pause()
-    const isCode = isClaudeCode()
-    const current = isCode ? findComposer() : null
+    const inSession = isSession()
+    const current = inSession ? findComposer() : null
     if (anchor !== current) {
       resize.disconnect()
       anchor = current
@@ -77,7 +77,7 @@ function mount() {
     if (!anchor || !positionCanvas(canvas, anchor) || !renderer) {
       canvas.hidden = true
       pause()
-      report(!isCode ? 'not Claude Code' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
+      report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
     const { activity, delay } = tracker.update(readSignals(anchor), now)

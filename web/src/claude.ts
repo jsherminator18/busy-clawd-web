@@ -36,8 +36,11 @@ export const observedAttributes = ['aria-label', 'aria-hidden', 'data-testid', '
   'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert',
   'data-state', 'data-morph-key', 'data-tool-anchor']
 
-/** He only belongs in Claude Code. Moving between it and chat doesn't reload the page, so this is checked each time. */
-export const isClaudeCode = (): boolean => /^\/code(\/|$)/.test(location.pathname)
+/**
+ * He only belongs in a Claude Code session. The page for starting one already has a Claude of its own.
+ * Moving between pages doesn't reload them, so this is checked each time.
+ */
+export const isSession = (): boolean => /^\/code\/session_/.test(location.pathname)
 
 export function findComposer(): HTMLElement | null {
   // A second editor (for example, a document pane) must not displace the chat input.
