@@ -3,7 +3,6 @@
 
 const topics: Readonly<Record<string, RegExp>> = {
   compacting: /\bcompacting\b/i,
-  connection: /\b(offline|reconnect(ing|ed)?|(dis)?connect(ion|ed|ing)|network)\b/i,
   failure: /\b(errors?|overloaded|limit reached|went wrong|response failed|(agents?|tasks?|commands?) (failed|stopped))\b/i,
 }
 export const topicNames: readonly string[] = Object.keys(topics)

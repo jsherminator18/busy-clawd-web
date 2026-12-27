@@ -1,5 +1,5 @@
 /** A kind of step that has its own scene. */
-export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team' | 'message' | 'compact'
+export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team' | 'message' | 'compact' | 'offline'
 /** How a response ended. `stopped` is any end that isn't an answer. */
 export type Ending = 'done' | 'stopped'
 /** He is `spent` while there is no usage left. Like the endings and `idle`, that lasts until the next response starts. */

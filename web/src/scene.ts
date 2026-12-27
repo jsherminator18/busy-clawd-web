@@ -52,6 +52,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       case 'done': return still ? 'idle' : 'done'
       case 'stopped': return isAtDesk && !still ? 'pause' : 'idle'
       case 'team': return 'team'
+      case 'offline': return 'stuck'
       case 'working':
       case 'thinking': return isTyping ? 'reply' : isAtDesk ? 'think' : 'ponder'
       default: return work[activity] ?? 'command'
@@ -87,7 +88,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         activity = nextActivity
         isTyping = false
         task = work[activity] ?? task
-        if (work[activity] || activity === 'team') isAtDesk = true
+        if (work[activity] || activity === 'team' || activity === 'offline') isAtDesk = true
         else if (activity === 'spent') isAtDesk = false
         if (!live || reduced !== nextReduced || nextReduced) {
           live = begin(doing(nextReduced), undefined, live || nextReduced ? undefined : arrives)

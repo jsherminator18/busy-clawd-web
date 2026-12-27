@@ -255,6 +255,11 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
   await check('read')
+  // The browser says when the network is gone. The page doesn't.
+  await page.context().setOffline(true)
+  await check('offline')
+  await page.context().setOffline(false)
+  await check('read')
   // A command can be called anything. Its name leaves the list once it is known to be one.
   const names = page.locator('[data-busy-clawd-status] textarea')
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Read the private log' })
@@ -273,7 +278,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 16 · Page parts: 1/3' }).click()
+  await page.getByRole('button', { name: 'Phrases: 16 · Page parts: 1/2' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, parts] = listed.split('\n\n')
   assert.deepEqual(phraseList.split('\n'), ['? | busy | Ran 2 subagents, 1 still running',
@@ -282,7 +287,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     'status | Claude is responding', 'status | Claude’s response was interrupted.',
     'working line | # background command running', 'working line | # subagents working, # background command running',
     'working line | # task running', 'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
-  assert.equal(missing, 'Page parts not seen yet: connection, failure')
+  assert.equal(missing, 'Page parts not seen yet: failure')
   assert.match(parts, /^== compacting ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Compacting ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)
