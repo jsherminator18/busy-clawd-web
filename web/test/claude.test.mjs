@@ -56,6 +56,10 @@ test('names the newest running step by its general label', t => {
     ['Searching the web', 'web'], ['Fetching', 'web'],
     ['Running an agent', 'team'], ['Running 2 agents', 'team'],
     ['Loading tools', 'read'], ['Sending a message', 'message'],
+    ['Thinking', 'thinking'],
+    // Claude's own words for a command.
+    ['Render the arrivals', 'command'], ['Pushing', 'command'], ['Sync, then check the plan', 'command'],
+    ['Read the failing log', 'read'], ['Write the tests', 'code'], ['Rewriting', 'command'],
     ['Tidying up', 'command'], ['Updating todos', undefined], ['', undefined], [undefined, undefined],
   ]) assert.equal(step(row('busy', label)), expected, label)
   assert.equal(step(row('busy', 'Editing'), row('busy', 'Running a command')), 'command')

@@ -17,20 +17,21 @@ const sendControl = 'button:is([aria-label="Send" i], [aria-label="Send message"
   standardStop + ')'
 const hiddenEditor = '[hidden], [inert], [aria-hidden="true"], [role="search"]'
 
-// A step in the transcript. Its label is a general one such as "Running a command", kept apart from any file name.
+// A step in the transcript. Its label is a general one such as "Running a command", or what Claude says a command is for.
 const stepRow = '[data-cds="TurnStatus"][data-tool-anchor]'
 const busyLabel = 'busy|'
 const steps: readonly (readonly [RegExp, Step])[] = [
+  [/^thinking\b/i, 'thinking'],
   [/^(running|starting|launching|waiting)\b.*\b((sub-?)?agents?|workflows?)\b/i, 'team'],
-  [/^(browsing|fetching)\b|^(searching|opening|reading)\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
-  [/^(editing|writing|creating)\b/i, 'code'],
-  [/^(reading|searching|finding|listing|viewing|loading|checking)\b/i, 'read'],
+  [/^(brows(e|ing)|fetch|fetching)\b|^(search|open|read)(ing)?\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
+  [/^(edit(ing)?|writ(e|ing)|creat(e|ing))\b/i, 'code'],
+  [/^((read|search|find|list|view|load|check)(ing)?)\b/i, 'read'],
   [/^(sending|messaging|replying|commenting)\b/i, 'message'],
   [/^running\b/i, 'command'],
 ]
 
 // Housekeeping that shows nothing worth acting out. Any other step he doesn't know gets the terminal, as on the desktop.
-const quiet = /\b(to-?dos?|tasks?|plan|chapters?)\b|^(asking|waiting)\b/i
+const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting)\b/i
 
 // The line under a running turn: a timer, then slots such as "1.5K tokens" and "Thinking".
 const workingLine = '[data-testid="code-working-line"]'
