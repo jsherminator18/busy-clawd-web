@@ -1,7 +1,7 @@
 import { FRAME_MS } from '../../hooks/motion'
 import { createTracker } from './activity'
-import { readSignals } from './claude'
-import { findComposer, positionCanvas } from './placement'
+import { findComposer, observedAttributes, readSignals } from './claude'
+import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
 
@@ -74,7 +74,7 @@ function mount() {
     }
     if (!canvas.isConnected) document.body.append(canvas)
     if (!anchor || !positionCanvas(canvas, anchor) || !renderer) {
-      if (!canvas.hidden) canvas.hidden = true
+      canvas.hidden = true
       pause()
       report(!anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
@@ -93,8 +93,7 @@ function mount() {
 
   mutations.observe(document.documentElement, {
     childList: true, subtree: true,
-    attributeFilter: ['aria-label', 'aria-hidden', 'data-testid', 'contenteditable', 'class',
-      'data-cds', 'data-perf-region', 'data-message-box', 'role', 'style', 'disabled', 'aria-disabled', 'hidden', 'inert'],
+    attributeFilter: observedAttributes,
   })
   const listeners = new AbortController()
   const { signal } = listeners

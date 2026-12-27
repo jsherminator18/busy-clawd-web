@@ -4,8 +4,6 @@ export type Signals = {
   generating: boolean
   streaming?: boolean
   succeeded?: boolean
-  cancelled?: boolean
-  failed?: boolean
   reset?: boolean
 }
 
@@ -30,7 +28,7 @@ export function createTracker() {
       }
 
       const active = activity === 'working' || activity === 'replying'
-      if (signals.reset || signals.cancelled || signals.failed) {
+      if (signals.reset) {
         activity = 'idle'
         deadline = null
         awaitingStopRemoval = signals.generating

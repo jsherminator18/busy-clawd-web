@@ -51,10 +51,7 @@ export function createScene(): (activity: Activity, frameIndex: number, reduced:
 
     if (reduced) {
       const shown = live.shown && { act: live.shown.act, t: 18 }
-      return frame(live.scene, 18, live.computer, shown, undefined, 0, undefined, false, {
-        ...stillOf(live),
-        aloft: live.scene === 'think' ? 1 : 0,
-      })
+      return frame(live.scene, 18, live.computer, shown, undefined, 0, undefined, false, stillOf(live))
     }
 
     // Keep a long stall from running an unbounded batch of animation steps.

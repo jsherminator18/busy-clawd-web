@@ -15,9 +15,8 @@ export function createRenderer(
   let elapsed = 0
   let lastTimestamp = 0
   let pending: number | null = null
-  let drawnActivity: Activity | undefined
   let drawnFrame = -1
-  let drawnParts: readonly Part[] = []
+  let drawnParts: readonly Part[] | null = null
 
   const draw = () => {
     const dpr = view.devicePixelRatio || 1
@@ -25,19 +24,21 @@ export function createRenderer(
     const backingHeight = Math.max(1, Math.round(height * dpr))
     const resized = canvas.width !== backingWidth || canvas.height !== backingHeight
     const frame = Math.floor(elapsed / frameDuration)
-    const sameFrame = activity === drawnActivity && frame === drawnFrame
+    const previous = drawnParts
+    const sameFrame = previous !== null && frame === drawnFrame
     if (!resized && sameFrame) return
 
-    const parts = sameFrame ? drawnParts : scene(activity, frame, reduced)
-    const sameParts = !resized && drawnActivity !== undefined && parts.length === drawnParts.length &&
-      parts.every((part, i) => part.every((value, j) => value === drawnParts[i][j]))
-    drawnActivity = activity
+    const parts = sameFrame ? previous : scene(activity, frame, reduced)
+    const sameParts = !resized && previous !== null && parts.length === previous.length &&
+      parts.every((part, i) => part.every((value, j) => value === previous[i][j]))
     drawnFrame = frame
     if (sameParts) return
     drawnParts = parts
 
-    if (canvas.width !== backingWidth) canvas.width = backingWidth
-    if (canvas.height !== backingHeight) canvas.height = backingHeight
+    if (resized) {
+      canvas.width = backingWidth
+      canvas.height = backingHeight
+    }
     context.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0)
     context.clearRect(0, 0, width, height)
     for (const [x, y, partWidth, partHeight, color] of parts) {

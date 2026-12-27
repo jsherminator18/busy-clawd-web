@@ -46,11 +46,11 @@ test('settles a replaced stop control and returns to idle after consecutive turn
   ])
 })
 
-test('cancels immediately and suppresses the outgoing control until it is removed', () => {
+test('resets immediately and suppresses the outgoing control until it is removed', () => {
   replay([
     [0, generating, 'working'],
     [10, streaming, 'replying'],
-    [20, { generating: true, cancelled: true, succeeded: true }, 'idle'],
+    [20, { generating: true, reset: true, succeeded: true }, 'idle'],
     [30, generating, 'idle'],
     [40, ready, 'idle'],
     [50, succeeded, 'idle'],
@@ -58,11 +58,11 @@ test('cancels immediately and suppresses the outgoing control until it is remove
   ])
 })
 
-test('an error during settling clears the pending turn', () => {
+test('a reset during settling clears the pending turn', () => {
   replay([
     [0, generating, 'working'],
     [10, ready, 'working', 180],
-    [20, { generating: false, failed: true }, 'idle'],
+    [20, { generating: false, reset: true }, 'idle'],
     [30, succeeded, 'idle'],
   ])
 })

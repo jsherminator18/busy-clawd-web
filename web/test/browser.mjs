@@ -5,6 +5,8 @@ import test from 'node:test'
 
 const composer = '<fieldset><div contenteditable="true" class="ProseMirror"><br></div><button>Control</button></fieldset>'
 
+const label = (button, text) => button.evaluate((b, value) => b.setAttribute('aria-label', value), text)
+
 async function fixture(t, file) {
   const script = await readFile('dist/' + file, 'utf8')
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' })
@@ -57,7 +59,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   assert.ok(await page.locator('.ProseMirror').evaluate(e => e === document.activeElement))
   await check('idle')
   const idle = await marker.evaluate(c => c.toDataURL())
-  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  await label(page.locator('button'), 'Stop response')
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, idle)
   await check('working')
   await page.locator('button').evaluate(b => b.removeAttribute('aria-label'))
@@ -92,6 +94,16 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   })
   await check('idle')
   await marker.waitFor({ state: 'visible' })
+  // A stop button inside the message itself is content, and "Stop" alone is too vague outside Claude Code.
+  await page.locator('main').evaluate(m => {
+    m.innerHTML = '<fieldset><div class="ProseMirror" contenteditable="true"><button aria-label="Stop response"></button></div>' +
+      '<button id="outside" aria-label="Stop"></button></fieldset>'
+  })
+  await aligned('fieldset')
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 250)))
+  await check('idle')
+  await label(page.locator('#outside'), 'Stop response')
+  await check('working')
   // Claude Code has a separate editor and action row, with no fieldset.
   await page.locator('main').evaluate(m => {
     m.innerHTML = `<div data-perf-region="composer">
@@ -107,9 +119,28 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   })
   await aligned('[data-cds="ChatComposer"]')
   await check('idle')
-  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  await label(page.locator('button'), 'Stop response')
   await check('working')
-  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Send'))
+  await label(page.locator('button'), 'Send')
+  await check('idle')
+  // The short label only counts in Claude Code, and only on a usable, visible control.
+  const button = page.locator('button')
+  await label(button, 'Stop')
+  await check('working')
+  for (const [key, value] of [['disabled', ''], ['aria-disabled', 'true'], ['hidden', '']]) {
+    await button.evaluate((b, attribute) => b.setAttribute(...attribute), [key, value])
+    await check('idle')
+    await button.evaluate((b, name) => b.removeAttribute(name), key)
+    await check('working')
+  }
+  // The restrictive CSP blocks style attributes, but not the style property.
+  for (const [key, value] of [['visibility', 'hidden'], ['opacity', '0']]) {
+    await button.evaluate((b, [name, setting]) => { b.style[name] = setting }, [key, value])
+    await check('idle')
+    await button.evaluate((b, name) => { b.style[name] = '' }, key)
+    await check('working')
+  }
+  await label(button, 'Send')
   await check('idle')
   // A second rich-text editor cannot displace a recognized composer.
   await page.locator('main').evaluate(m => {
@@ -124,7 +155,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
     m.querySelector('form').style.padding = '18px'
   })
   await aligned('form')
-  await page.locator('form button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  await label(page.locator('form button'), 'Stop response')
   await check('working')
   await page.locator('form').evaluate(f => f.setAttribute('inert', ''))
   await check('no unique composer')
@@ -155,7 +186,7 @@ test('default build animates, respects reduced motion and cleans up', async t =>
   await canvasLocator.waitFor({ state: 'visible' })
   assert.equal(await canvasLocator.count(), 1)
   assert.equal(await page.locator('[data-busy-clawd-status]').count(), 0)
-  await page.locator('button').evaluate(b => b.setAttribute('aria-label', 'Stop response'))
+  await label(page.locator('button'), 'Stop response')
   const pixels = () => canvasLocator.evaluate(c => c.toDataURL())
   await page.waitForFunction(() => document.querySelector('canvas').width === 192)
   const initial = await pixels()

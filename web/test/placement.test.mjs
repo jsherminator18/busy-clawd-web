@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { findComposer, positionCanvas } from '../src/placement.ts'
+import { findComposer } from '../src/claude.ts'
+import { positionCanvas } from '../src/placement.ts'
 
 function element(ownerDocument, { left = 100, top = 300, width = 600, height = 100 } = {}) {
   return {
