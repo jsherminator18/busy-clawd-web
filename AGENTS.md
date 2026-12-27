@@ -6,7 +6,7 @@ Fetch the target branch from GitHub, check it out, fast-forward only, and verify
 
 ## Privacy
 
-Keep personal data out of the project and Git history. Do not include real names, personal addresses, account handles, identifying paths, prompts, chat content or session identifiers in changes, messages, trailers, branch names, logs, screenshots, fixtures, generated files or releases.
+Keep personal data out of the project and Git history. Do not include real names, personal addresses, account handles, identifying paths, prompts, chat content or session identifiers in changes, messages, trailers, branch names, logs, screenshots, fixtures, generated files or releases. The one exception is this repository's own address in the released userscript, where script managers look for new versions. The build adds it on GitHub, so keep it out of the source.
 
 Commits come from the connected account alone. Do not add co-author or sign-off trailers, AI attribution, or links to AI chats or sessions to commits or pull requests, even if a tool adds them by default. The commit hook blocks these in commits.
 
