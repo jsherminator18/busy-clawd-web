@@ -5,21 +5,19 @@ import { runInNewContext } from 'node:vm'
 
 const script = await readFile('dist/busy-clawd-web.user.js', 'utf8')
 
-test('userscript metadata limits injection to Claude.ai', () => {
+test('metadata requests DOM access on Claude.ai without grants or remote dependencies', () => {
   assert.ok(script.startsWith('// ==UserScript=='))
-  assert.deepEqual(script.match(/^\/\/ @match.*$/gm)?.map(line => line.split(/\s+/).at(-1)), ['https://claude.ai/*'])
-  assert.match(script, /^\/\/ @noframes$/m)
+  const directives = [...script.matchAll(/^\/\/\s+@(\S+)(.*)$/gm)].map(([, key, value]) => [key, value.trim()])
+  assert.deepEqual(directives.filter(([key]) => !['name','namespace','version','description'].includes(key)), [
+    ['match', 'https://claude.ai/*'], ['run-at', 'document-idle'], ['noframes', ''],
+    ['sandbox', 'DOM'], ['inject-into', 'content'],
+  ])
+  assert.doesNotMatch(script, /claude-code|unsafeWindow|\beval\(/)
 })
 
-test('only starts in the top-level Claude.ai window', () => {
-  function start(origin, nested = false) {
-    const window = {}
-    window.top = nested ? {} : window
-    const messages = []
-    runInNewContext(script, { window, location: { origin }, console: { debug: msg => messages.push(msg) } })
-    return messages
-  }
-  assert.deepEqual(start('https://claude.ai'), ['[Busy Clawd Web] Userscript loaded'])
-  assert.deepEqual(start('https://claude.ai', true), [])
-  assert.deepEqual(start('https://claude.ai.example.org'), [])
+test('subframes and unrelated origins never access the DOM', () => {
+  const top = {}
+  top.top = top
+  runInNewContext(script, { window: { top }, location: { origin: 'https://claude.ai' } })
+  runInNewContext(script, { window: top, location: { origin: 'https://claude.ai.example.org' } })
 })

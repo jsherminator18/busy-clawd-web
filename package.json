@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p web && node web/build.mjs",
-    "test": "npm run build && node --test web/test/*.test.mjs"
+    "test": "npm run build && node --test web/test/*.test.mjs",
+    "test:browser": "npm run build && node --test web/test/browser.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"
   }
 }

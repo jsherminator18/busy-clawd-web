@@ -1,6 +1,6 @@
 # Busy Clawd Web
 
-This fork of Busy Clawd is preparing a userscript for Claude.ai. The current build only logs a startup message. Animation and activity detection are still pending.
+This development build displays a small status marker above a recognized Claude.ai composer. A dash means idle and three bars mean a visible stop control was detected. The marker is a placement test. Character animation and live userscript manager validation are pending.
 
 ## Build and test
 
@@ -13,7 +13,9 @@ npm test
 
 Run `npm run build` to type-check the web sources and bundle `dist/busy-clawd-web.user.js`. The web build uses `web/tsconfig.json` and runs independently of Claude Code.
 
-For a manual smoke test, import the bundle into your userscript manager, reload Claude.ai and enable debug messages in the browser console. Look for `[Busy Clawd Web] Userscript loaded`. The automated tests simulate startup in Node and do not exercise a browser's CSP.
+Run `npm run test:browser` with Chromium installed at `/usr/bin/chromium` or set `CHROMIUM_PATH` to the executable. This test serves a synthetic page under restrictive CSP and runs the bundle in an isolated world. It never contacts Claude.ai.
+
+For a manual smoke test, import the bundle into a userscript manager, reload Claude.ai and check for one marker above the composer. Use synthetic input to test generation and cancellation. Check that typing, scrolling and switching chats still work. The provisional selectors may miss some layouts or languages.
 
 ## Original desktop plugin
 

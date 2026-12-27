@@ -6,13 +6,12 @@ const metadata = `// ==UserScript==
 // @name         Busy Clawd Web
 // @namespace    urn:busy-clawd-web
 // @version      ${version}
-// @description  Development bootstrap for Busy Clawd on Claude.ai
+// @description  Show a preview activity marker above the Claude.ai composer
 // @match        https://claude.ai/*
 // @run-at       document-idle
 // @noframes
 // @sandbox      DOM
 // @inject-into  content
-// @grant        none
 // ==/UserScript==`
 
 await build({
