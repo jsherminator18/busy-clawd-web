@@ -274,6 +274,7 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'done|Private summary' })
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
     '<div data-cds="Prose">Private agent message</div>' +
+    '<div data-cds="TurnStatus" data-state="done"><span data-morph-key="done|">Check the private error log</span></div>' +
     '<div data-perf-region="side_pane"><p>Connecting to session…</p></div>' +
     '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
@@ -291,6 +292,10 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   assert.match(parts, /^== compacting ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Compacting ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend', '<div id="failed" data-cds="TurnStatus" data-state="failed">' +
+    '<span data-morph-key="failed|Running subagent">Running subagent</span></div>'))
+  await page.getByRole('button', { name: /Page parts: 2\/2/ }).waitFor()
+  await page.locator('#failed').evaluate(row => row.remove())
   await page.getByRole('button', { name: 'Clear' }).click()
   await page.getByRole('button', { name: /^Phrases/ }).click()
   await phrases.waitFor({ state: 'hidden' })

@@ -81,6 +81,15 @@ function place(element: Element): string {
   return names.join(' > ')
 }
 
+/**
+ * Claude words the labels of its steps, so an "error" in one says nothing about the page. Only an agent's step that failed
+ * does. The working line is made like a step, but its words are the page's own.
+ */
+function isOnlyWording(topic: string, element: Element): boolean {
+  const step = element.closest('[data-cds="TurnStatus"], [data-cds="TurnStatusStep"]')
+  return topic === 'failure' && !!step && !step.closest('[data-testid="code-working-line"]')
+}
+
 /** Adds what it finds to `found`, which has a list for each topic. */
 export function capture(found: Map<string, string[]>): void {
   const keep = (topic: string, element: Element) => {
@@ -89,6 +98,10 @@ export function capture(found: Map<string, string[]>): void {
     const part = `in ${place(element) || 'page'}: ${outline(element)}`.slice(0, maxLength)
     if (!kept.includes(part)) found.set(topic, [...kept, part])
   }
+  for (const label of document.querySelectorAll('[data-state="failed"] [data-morph-key^="failed|"]')) {
+    if (/\b(sub-?)?agents?\b/i.test(label.getAttribute('data-morph-key') ?? '')) keep('failure', around(label))
+  }
+
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
     node instanceof Element && node.matches(contentSelector) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -96,7 +109,7 @@ export function capture(found: Map<string, string[]>): void {
     const text = node instanceof Element ? node.getAttribute('aria-label') : node.nodeValue
     if (!element || !text || text.length > 200) continue
     for (const [topic, pattern] of Object.entries(topics)) {
-      if ((found.get(topic)?.length ?? 0) < maxTries && pattern.test(text)) keep(topic, around(element))
+      if ((found.get(topic)?.length ?? 0) < maxTries && pattern.test(text) && !isOnlyWording(topic, element)) keep(topic, around(element))
     }
   }
 }
