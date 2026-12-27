@@ -41,6 +41,8 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     switch (activity) {
       case undefined:
       case 'idle': return 'idle'
+      case 'spent': return 'spent'
+      case 'compact': return 'compact'
       // Without motion there are no hops, and nothing to say when he may leave his desk.
       case 'done': return still ? 'idle' : 'done'
       case 'stopped': return isAtDesk && !still ? 'pause' : 'idle'
@@ -74,6 +76,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         isTyping = false
         task = work[activity] ?? task
         if (work[activity] || activity === 'team') isAtDesk = true
+        else if (activity === 'spent') isAtDesk = false
         if (!live || reduced !== nextReduced || nextReduced) {
           live = begin(doing(nextReduced), undefined, live || nextReduced ? undefined : arrives)
           tickPhase = 0

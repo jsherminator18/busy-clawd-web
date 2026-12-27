@@ -1,8 +1,8 @@
 import { nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
 import { HEIGHT, WIDTH } from '../../hooks/pixels'
-import { createTracker } from './activity'
-import { findComposer, inWorkingLine, isSession, isStopControl, observedAttributes, readSignals } from './claude'
+import { createTracker, isResting } from './activity'
+import { findComposer, inStatusText, isSession, isStopControl, observedAttributes, readSignals } from './claude'
 import { createDebug } from './debug'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
@@ -32,6 +32,7 @@ function mount() {
   let session = ''
   let arrival: number | undefined
   let stoppedAt = -Infinity
+  let isBusy = false
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let anchor: HTMLElement | null = null
   let tracker = createTracker()
@@ -39,7 +40,7 @@ function mount() {
   let frame = 0
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
-    if (!records.some(({ type, target }) => type === 'characterData' ? inWorkingLine(target)
+    if (!records.some(({ type, target }) => type === 'characterData' ? inStatusText(target)
       : target !== canvas && !debug?.root.contains(target))) return
     // Steps also come and go while the tab is in the background, where nothing is drawn.
     if (isSession()) debug?.collect()
@@ -84,7 +85,11 @@ function mount() {
       report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
-    const { activity, delay } = tracker.update({ ...readSignals(anchor), stopped: now - stoppedAt < stopsWithin }, now)
+    const signals = readSignals(anchor)
+    // For when the page doesn't say how it ended.
+    if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
+    const { activity, delay } = tracker.update(signals, now)
+    isBusy = !isResting(activity)
     report(activity)
     renderer.show(activity, motion.matches)
     clearTimeout(timer)
@@ -106,10 +111,10 @@ function mount() {
     document.addEventListener(event, schedule, { capture: true, signal })
   }
   document.addEventListener('click', event => {
-    if (isStopControl(event.target)) stoppedAt = performance.now()
+    if (isBusy && isStopControl(event.target)) stoppedAt = performance.now()
   }, { capture: true, signal })
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') stoppedAt = performance.now()
+    if (isBusy && event.key === 'Escape') stoppedAt = performance.now()
   }, { capture: true, signal })
   // He only watches for clicks. They still go to whatever is behind him.
   document.addEventListener('pointerdown', event => {

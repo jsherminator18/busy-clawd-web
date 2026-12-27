@@ -29,14 +29,28 @@ test('a response is done once the stop control has been gone for a moment, and o
   ])
 })
 
-test('tells a stopped response from a finished one', () => {
+test('tells a stopped response from a finished one, also when the page says so late', () => {
+  const [done, stopped] = ['done', 'stopped'].map(ending => ({ generating: false, ending }))
   replay([
-    [0, generating, 'working'],
-    [10, { generating: true, stopped: true }, 'working'],
-    [20, { generating: false, stopped: true }, 'working', 180],
-    [200, { generating: false, stopped: true }, 'stopped'],
+    [0, done, 'idle'],
+    [10, generating, 'working'],
+    [20, stopped, 'working', 180],
+    [200, stopped, 'stopped'],
     [9000, ready, 'stopped'],
     [9010, generating, 'working'],
+    [9020, ready, 'working', 180],
+    [9200, ready, 'done'],
+    [9300, stopped, 'stopped'],
+  ])
+})
+
+test('is out of usage only while nothing is going on', () => {
+  replay([
+    [0, { generating: false, spent: true }, 'spent'],
+    [10, { generating: true, spent: true }, 'working'],
+    [20, { generating: false, spent: true }, 'working', 180],
+    [200, { generating: false, spent: true }, 'spent'],
+    [300, ready, 'done'],
   ])
 })
 

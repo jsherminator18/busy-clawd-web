@@ -3,12 +3,12 @@
 
 const topics: Readonly<Record<string, RegExp>> = {
   agents: /\b(sub-?)?agents?\b/i,
-  compacting: /\bcompact(ing|ed|ion)?\b/i,
+  compacting: /\bcompacting\b/i,
   connection: /\b(offline|reconnect(ing|ed)?|(dis)?connect(ion|ed|ing)|network)\b/i,
   background: /\bbackground\b/i,
-  ending: /\b(stopped|interrupted|failed|errors?|overloaded|limit reached)\b/i,
+  failure: /\b(errors?|overloaded|limit reached|went wrong|response failed)\b/i,
 }
-export const topicNames: readonly string[] = [...Object.keys(topics), 'usage']
+export const topicNames: readonly string[] = Object.keys(topics)
 
 const words = new Set((`a an the and or of in on at to for by with from no not is are was be it its you your i
   agent agents subagent subagents sub task tasks command commands background shell shells workflow workflows step steps
@@ -33,11 +33,11 @@ export const mask = (text: string): string => text
 // What people and Claude write, and the lists of their work.
 const contentSelector = 'aside, h1, h2, h3, pre, code, textarea, input, script, style, svg, canvas, .cm-editor, ' +
   '[data-cds="Prose"], [data-cds="UserMessage"], [data-testid="user-message"], [data-cds="MessageActions"], ' +
-  '[data-cds="ChatComposerEditor"], [data-composer-placeholder], [data-perf-region="header"], [data-busy-clawd-status]'
+  '[data-cds="ChatComposerEditor"], [data-testid="side_pane"], button[aria-label^="Run in background" i], [data-composer-placeholder], [data-perf-region="header"], [data-busy-clawd-status]'
 const container = '[data-cds="TurnStatus"], [data-cds="ChatComposerNotices"], [role="alert"], [role="dialog"]'
 // The values of these come from the page's code.
 const codeValues = /^(role|data-cds|data-state|data-testid|data-perf-region|data-turn-working|data-busy|aria-(hidden|live|busy|expanded))$/
-const maxTries = 6
+const maxTries = 4
 const maxLength = 4000
 
 function describe(element: Element): string {
@@ -46,7 +46,7 @@ function describe(element: Element): string {
     if (name === 'class') {
       const kept = value.split(/\s+/).filter(token => /^(epitaxy|cds)-[a-z-]{1,40}$/.test(token))
       if (kept.length) attributes.push(`class="${kept.join(' ')}"`)
-    } else if (/^(data-|aria-|role$|hidden$|inert$)/.test(name) && !/^data-(base-ui|dd)-/.test(name)) {
+    } else if (/^(data-|aria-|role$|hidden$|inert$)/.test(name) && !/^data-(base-ui|dd)-|^data-(item-key|tool-anchor)$/.test(name)) {
       const isCode = codeValues.test(name) && /^[a-z][a-z_-]{0,40}$/i.test(value)
       const shown = isCode ? value : mask(value)
       // An id or a style with no words left in it says nothing.
@@ -92,9 +92,6 @@ export function capture(found: Map<string, string[]>): void {
     const part = `in ${place(element) || 'page'}: ${outline(element)}`.slice(0, maxLength)
     if (!kept.includes(part)) found.set(topic, [...kept, part])
   }
-  const usage = document.querySelector('button[aria-label^="Usage" i]')
-  if (usage) keep('usage', usage)
-
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, node =>
     node instanceof Element && node.matches(contentSelector) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {

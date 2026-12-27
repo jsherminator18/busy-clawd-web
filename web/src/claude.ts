@@ -1,4 +1,4 @@
-import type { Signals, Step } from './activity'
+import type { Ending, Signals, Step } from './activity'
 import { visibleRect } from './placement.ts'
 
 // Everything that depends on the markup of Claude.ai lives here.
@@ -22,20 +22,28 @@ const stepRow = '[data-cds="TurnStatus"][data-tool-anchor]'
 const busyLabel = 'busy|'
 const steps: readonly (readonly [RegExp, Step])[] = [
   [/^thinking\b/i, 'thinking'],
+  [/^compacting\b/i, 'compact'],
   [/^(running|starting|launching|waiting)\b.*\b((sub-?)?agents?|workflows?)\b/i, 'team'],
   [/^(brows(e|ing)|fetch|fetching)\b|^(search|open|read)(ing)?\b.*\b(web|websites?|web ?pages?|browser)\b/i, 'web'],
-  [/^(edit(ing)?|writ(e|ing)|creat(e|ing))\b/i, 'code'],
+  // The page can already say "Edited" while the step is still running.
+  [/^(edit(ing|ed)?|writ(e|ing)|wrote|creat(e|ing|ed))\b/i, 'code'],
   [/^((read|search|find|list|view|load|check)(ing)?)\b/i, 'read'],
   [/^(sending|messaging|replying|commenting)\b/i, 'message'],
   [/^running\b/i, 'command'],
 ]
 
 // Housekeeping that shows nothing worth acting out. Any other step he doesn't know gets the terminal, as on the desktop.
-const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting)\b/i
+const quiet = /^updating\b.*\b(to-?dos?|tasks?|plan)$|^(asking|waiting|stopping)$/i
+// Only a running command has this button, whatever Claude calls the command. It comes a moment after the step starts.
+const commandButton = 'button[aria-label^="Run in background" i]'
 
 // The line under a running turn: a timer, then slots such as "1.5K tokens" and "Thinking".
 const workingLine = '[data-testid="code-working-line"]'
 const workingSlot = workingLine + ' .epitaxy-status-slot'
+
+// Says that Claude is responding, and then how that ended.
+const announcer = '[data-testid="response-status-announcer"]'
+const usageButton = 'button[aria-label^="Usage" i]'
 
 // How far from a bare input its stop button can be, in pixels.
 const nearby = 80
@@ -97,11 +105,26 @@ function readStep(): Step | undefined {
   if (row?.getAttribute('data-state') !== 'busy') return undefined
   const key = row.querySelector(`[data-morph-key^="${busyLabel}"]`)?.getAttribute('data-morph-key')
   const label = key?.slice(busyLabel.length).trim() ?? ''
-  return stepFor(label) ?? (label && !quiet.test(label) ? 'command' : undefined)
+  const step = stepFor(label)
+  if (step !== 'team' && row.querySelector(commandButton)) return 'command'
+  return step ?? (label && !quiet.test(label) ? 'command' : undefined)
 }
 
-/** Whether a text change is in the working line. Its words can change without any element or attribute changing. */
-export const inWorkingLine = (node: Node): boolean => !!node.parentElement?.closest(workingLine)
+const readAnnouncement = (): string => document.querySelector(announcer)?.textContent?.trim() ?? ''
+
+/** What the page says about how the last response ended. Only a finished one is an answer. */
+function readEnding(): Ending | undefined {
+  const text = readAnnouncement()
+  if (!text || /\bresponding\b/i.test(text)) return undefined
+  return /\bfinished\b/i.test(text) ? 'done' : 'stopped'
+}
+
+/** Whether a usage window is full. */
+const isSpent = (): boolean =>
+  /\b100%/.test(document.querySelector(usageButton)?.getAttribute('aria-label') ?? '')
+
+/** Whether a text change is in a line he reads. Its words can change without any element or attribute changing. */
+export const inStatusText = (node: Node): boolean => !!node.parentElement?.closest(`${workingLine}, ${announcer}`)
 
 const readSlots = (): string[] =>
   Array.from(document.querySelectorAll(workingSlot), slot => slot.textContent?.trim() ?? '')
@@ -123,10 +146,16 @@ export function readStates(): string[][] {
   for (const text of readSlots()) {
     if (text) states.push(['working line', text.slice(0, 60).replace(/\d[\d.,]*[kmb]?\b/gi, '#')])
   }
-  const status = document.querySelector('[data-testid="response-status-announcer"]')?.textContent?.trim() ?? ''
-  if (/^Claude [a-z ]{1,40}$/.test(status)) states.push(['status', status])
+  const status = readAnnouncement()
+  if (/^Claude(['’]s)? [a-z ]{1,60}\.?$/.test(status)) states.push(['status', status])
   return states
 }
+
+/** For the diagnostic build: what Claude calls the commands that are running. */
+export const readCommandNames = (): string[] =>
+  Array.from(document.querySelectorAll(`${stepRow}:has(${commandButton}) [data-morph-key^="${busyLabel}"]`),
+    element => (element.getAttribute('data-morph-key') ?? '').slice(busyLabel.length).trim())
+    .filter(label => label && !/^running (a|\d+) commands?$/i.test(label))
 
 /** Whether a click is on a button that stops Claude. */
 export const isStopControl = (target: EventTarget | null): boolean =>
@@ -145,10 +174,11 @@ export function readSignals(anchor: HTMLElement): Signals {
     return anchor.contains(control) || (rect.bottom > top - nearby && rect.top < bottom + nearby)
   })
 
-  if (controls.length > 1) return { generating: false, reset: true }
+  const spent = isSpent()
+  if (controls.length > 1) return { generating: false, spent, reset: true }
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
   if (!controls.length && !(codeComposer && document.querySelector(workingLine + '[data-turn-working="true"]'))) {
-    return { generating: false }
+    return { generating: false, spent, ending: readEnding() }
   }
   const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)
   return step ? { generating: true, step } : { generating: true }

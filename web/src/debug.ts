@@ -1,9 +1,9 @@
 import { capture, topicNames } from './capture'
-import { isSession, readStates, stepFor } from './claude'
+import { isSession, readCommandNames, readStates, stepFor } from './claude'
 
 // Only the diagnostic build includes this file.
 const storageKey = 'busy-clawd-phrases'
-const partsKey = 'busy-clawd-page-parts'
+const partsKey = 'busy-clawd-unseen-parts'
 const captureEvery = 500
 const maxEntries = 400
 
@@ -22,6 +22,8 @@ function load(key: string): string[] {
  */
 export function createDebug() {
   const seen = new Set(load(storageKey))
+  // The button that gives a command away can go before the step ends.
+  const commands = new Set<string>()
   const parts = new Map<string, string[]>()
   for (const entry of load(partsKey)) {
     const [topic, part] = JSON.parse(entry) as [string, string]
@@ -101,9 +103,18 @@ export function createDebug() {
       if (!root.isConnected) document.body.append(root)
     },
     collect() {
+      let isChanged = false
+      for (const name of readCommandNames()) {
+        const entry = JSON.stringify(['step', 'busy', name])
+        commands.add(entry)
+        isChanged = seen.delete(entry) || isChanged
+      }
       const before = seen.size
-      for (const entry of readStates()) if (seen.size < maxEntries) seen.add(JSON.stringify(entry))
-      if (seen.size !== before) save()
+      for (const state of readStates()) {
+        const entry = JSON.stringify(state)
+        if (seen.size < maxEntries && !commands.has(entry)) seen.add(entry)
+      }
+      if (isChanged || seen.size !== before) save()
       // Going over the whole page takes longer, so it is done less often.
       captureTimer ||= window.setTimeout(() => {
         captureTimer = 0

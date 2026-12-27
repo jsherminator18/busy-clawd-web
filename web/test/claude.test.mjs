@@ -23,14 +23,18 @@ const stopControl = ({ excluded = false, rendered = true, visible = true } = {})
   getClientRects: () => rendered ? [{}] : [],
 })
 
-const row = (state, label) => ({
+const row = (state, label, isCommand = false) => ({
   getAttribute: () => state,
-  querySelector: () => label === undefined ? null : { getAttribute: () => 'busy|' + label },
+  querySelector: selector => selector.startsWith('button') ? isCommand ? {} : null
+    : label === undefined ? null : { getAttribute: () => 'busy|' + label },
   get textContent() { assert.fail('Step detection must not read text') },
 })
 let slots = []
+let page = {}
 const showing = (...rows) => {
   globalThis.document = {
+    querySelector: selector => selector.includes('announcer') ? page.says && { textContent: page.says }
+      : selector.includes('Usage') ? page.usage && { getAttribute: () => page.usage } : null,
     querySelectorAll: selector => selector.includes('code-working-line') ? slots.map(textContent => ({ textContent })) : rows,
   }
 }
@@ -38,9 +42,9 @@ showing()
 
 test('reports only visible, unambiguous stop controls without reading content', () => {
   const unusable = [{ excluded: true }, { rendered: false }, { visible: false }].map(stopControl)
-  assert.deepEqual(readSignals(composer(...unusable)), { generating: false })
+  assert.deepEqual(readSignals(composer(...unusable)), { generating: false, spent: false, ending: undefined })
   assert.deepEqual(readSignals(composer(...unusable, stopControl())), { generating: true })
-  assert.deepEqual(readSignals(composer(stopControl(), stopControl())), { generating: false, reset: true })
+  assert.deepEqual(readSignals(composer(stopControl(), stopControl())), { generating: false, spent: false, reset: true })
 })
 
 test('names the newest running step by its general label', t => {
@@ -56,7 +60,8 @@ test('names the newest running step by its general label', t => {
     ['Searching the web', 'web'], ['Fetching', 'web'],
     ['Running an agent', 'team'], ['Running 2 agents', 'team'],
     ['Loading tools', 'read'], ['Sending a message', 'message'],
-    ['Thinking', 'thinking'],
+    ['Thinking', 'thinking'], ['Compacting the conversation', 'compact'], ['Edited', 'code'],
+    ['Stopping', undefined], ['Stopping the server', 'command'], ['Waiting for the build', 'command'],
     // Claude's own words for a command.
     ['Render the arrivals', 'command'], ['Pushing', 'command'], ['Sync, then check the plan', 'command'],
     ['Read the failing log', 'read'], ['Write the tests', 'code'], ['Rewriting', 'command'],
@@ -64,9 +69,12 @@ test('names the newest running step by its general label', t => {
   ]) assert.equal(step(row('busy', label)), expected, label)
   assert.equal(step(row('busy', 'Editing'), row('busy', 'Running a command')), 'command')
   assert.equal(step(row('busy', 'Editing'), row('done')), undefined)
+  // The page lets a running command go on in the background, whatever the command is called.
+  assert.equal(step(row('busy', 'Reading the log', true)), 'command')
+  assert.equal(step(row('busy', 'Running an agent', true)), 'team')
   // A step left running does not matter once Claude has stopped.
   showing(row('busy', 'Editing'))
-  assert.deepEqual(readSignals(composer()), { generating: false })
+  assert.deepEqual(readSignals(composer()), { generating: false, spent: false, ending: undefined })
 })
 
 test('thinks while the working line says so, unless a step is running', t => {
@@ -80,5 +88,17 @@ test('thinks while the working line says so, unless a step is running', t => {
   assert.equal(step(['1.5K tokens', 'Thinking'], row('done')), 'thinking')
   assert.equal(step(['1.5K tokens', 'Thinking'], row('busy', 'Editing')), 'code')
   assert.equal(step(['1.5K tokens']), undefined)
-  assert.deepEqual(readSignals(composer()), { generating: false })
+  assert.deepEqual(readSignals(composer()), { generating: false, spent: false, ending: undefined })
+})
+
+test('takes the ending and the usage from what the page says', t => {
+  t.after(() => { page = {} })
+  const read = says => { page = says; return readSignals(composer()) }
+  for (const [says, ending] of [['Claude is responding', undefined], ['Claude finished the response', 'done'],
+    ['Claude’s response was interrupted.', 'stopped'], ['Something else happened', 'stopped']]) {
+    assert.equal(read({ says }).ending, ending, says)
+  }
+  for (const [amount, spent] of [['55%', false], ['100%', true]]) {
+    assert.equal(read({ usage: `Usage: ${amount} of 5-hour limit, Resets at 3 PM` }).spent, spent)
+  }
 })

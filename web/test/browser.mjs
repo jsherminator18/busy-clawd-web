@@ -68,6 +68,10 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await page.locator('main button').evaluate(b => b.removeAttribute('aria-label'))
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, idle)
   await check('done')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => { document.querySelector('main').dataset.cds = '' })
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+  await check('done') // Escape has nothing left to stop.
   // A response that ends right after its stop button is pressed was stopped.
   await label(page.locator('main button'), 'Stop response')
   await check('working')
@@ -218,24 +222,46 @@ test('diagnostic build follows composer changes under restrictive CSP', async t 
   await check('thinking')
   await line.evaluate(l => { l.dataset.turnWorking = 'false' })
   await check('done')
+  // The page's own words settle how it ended, even when only their text changes.
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
+    '<div role="status" data-testid="response-status-announcer"><span>Claude finished the response</span></div>'))
+  const announce = text => page.getByTestId('response-status-announcer').locator('span')
+    .evaluate((s, value) => { s.firstChild.data = value }, text)
+  await announce('Claude’s response was interrupted.')
+  await check('stopped')
+  await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
+    '<button id="usage" aria-label="Usage: 100% of 5-hour limit"></button>'))
+  await check('spent')
+  await page.locator('#usage').evaluate(b => b.remove())
+  await announce('Claude is responding')
   await label(button, 'Stop')
   await step.evaluate(s => { s.dataset.state = 'busy' })
+  await check('read')
+  // A command can be called anything. Its name leaves the list once it is known to be one.
+  const names = page.locator('[data-busy-clawd-status] textarea')
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Read the private log' })
+  await page.waitForFunction(() => document.querySelector('[data-busy-clawd-status] textarea').value.includes('private log'))
+  await step.evaluate(s => s.insertAdjacentHTML('beforeend', '<button aria-label="Run in background: Read the private log"></button>'))
+  await check('command')
+  assert.doesNotMatch(await names.inputValue(), /private/)
+  await step.locator('button').evaluate(b => b.remove())
+  await step.locator('span').evaluate(s => { s.dataset.morphKey = 'busy|Reading' })
   await check('read')
   // The diagnostic build lists what it saw, the unknown labels first, without any finished label.
   await step.locator('span').evaluate(s => { s.dataset.morphKey = 'done|Private summary' })
   await page.locator('main').evaluate(m => m.insertAdjacentHTML('beforeend',
     '<div data-cds="Prose">Private agent message</div>' +
-    '<div data-testid="response-status-announcer">Claude is responding</div>' +
     '<div role="status" data-secret="Private agent 123" title="Private">Compacting Private-notes.txt, 12% done</div>'))
   const phrases = page.getByRole('textbox', { name: 'Collected phrases' })
   // It also keeps the outline of the parts he can't act out yet, with only common interface words left in it.
-  await page.getByRole('button', { name: 'Phrases: 10 · Page parts: 1/6' }).click()
+  await page.getByRole('button', { name: 'Phrases: 12 · Page parts: 1/5' }).click()
   const listed = await phrases.inputValue()
   const [phraseList, missing, parts] = listed.split('\n\n')
   assert.deepEqual(phraseList.split('\n'), ['? | busy | Something new', '? | busy | Updating todos', 'code | busy | Editing',
-    'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude is responding',
+    'command | busy | Running a command', 'read | busy | Reading', 'state | done', 'status | Claude finished the response',
+    'status | Claude is responding', 'status | Claude’s response was interrupted.',
     'working line | # tokens', 'working line | Pondering', 'working line | Thinking'])
-  assert.equal(missing, 'Page parts not seen yet: agents, connection, background, ending, usage')
+  assert.equal(missing, 'Page parts not seen yet: agents, connection, background, failure')
   assert.match(parts, /^== compacting ==\nin page: /)
   assert.ok(parts.includes('<div role="status" data-secret="… agent #">Compacting ….…, #% done</div>'), parts)
   assert.doesNotMatch(listed, /private|notes/i)
