@@ -2,6 +2,26 @@
 
 Each release publishes its section from here. Write for the people who use the script: only what they can notice in the web version, in a few short lines.
 
+## 1.1.0
+
+Clawd has a menu now. Right-click him or one of his minis to open it. For your browser's own menu, hold Shift while you right-click.
+
+- **Outfits:** dress all six at once, as pirates, wizards, a film crew, and more, or pick hats, clothes, and accessories for each of them. Save the looks you like as favourites.
+- **Schedule:** have them change by the clock or the calendar, such as pyjamas in the evening. Afterwards they change back.
+- **Animations:** choose how he turns up, which computers he uses, and what he does while he waits. You can also set how many minis stand beside him, and turn his movement on or off.
+- **Reset to default:** clears everything you picked, after asking first.
+
+He has learned a few new things too:
+
+- **When the connection is lost,** he sits at his desk and keeps trying to get through.
+- **When you are out of usage,** he may also fall asleep on his keyboard, and he gets up when your usage is back. In his menu you can add a trip to the bar with two minis, and a small clock that shows when that is.
+- **In a long think,** he now and then does something silly, such as juggling his three dots.
+- **In winter,** he sometimes shivers while he waits. From 1 to 30 December he wears a Santa hat, until you pick an outfit yourself.
+- **After compacting,** he smiles at his work instead of celebrating.
+- **When you reload,** he turns up in a different way than the last time.
+
+What you pick, and what he did last, is kept in your browser and sent nowhere.
+
 ## 1.0.0
 
 Clawd is up to date with version 2.2.0 of the desktop plugin he is built from.
