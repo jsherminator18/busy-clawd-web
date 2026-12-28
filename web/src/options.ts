@@ -127,7 +127,7 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
   look()
   signal.addEventListener('abort', () => clearTimeout(timer))
 
-  const change = (some: Partial<Kept>) => {
+  const change = (some: Partial<Omit<Kept, 'everyone'>> & { everyone?: Everyone | undefined }) => {
     kept = keptFrom({ ...kept, ...some })
     try {
       localStorage.setItem(storageKey, JSON.stringify(kept))
@@ -139,6 +139,8 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
   return {
     now: () => now,
     change,
+    /** Forgets everything that was ever picked, also the favourites and the schedule. */
+    reset: () => change({ ...keptFrom(null), everyone: undefined }),
     /**
      * Has them wear something else, worked out from what they have on. The hat of the season goes with the first thing that is
      * picked, unless that is this very hat. Over something scheduled it counts until that is over. A single thing that is put on

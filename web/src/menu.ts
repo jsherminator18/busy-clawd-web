@@ -313,6 +313,23 @@ export function createMenu(store: Store, reducedMotion: MediaQueryList) {
     }),
   ]
 
+  /** Whether he is asking if everything is to be reset. */
+  let isAsking = false
+  const reset = (): Node => {
+    const ask = (to: boolean, focus: string) => () => { isAsking = to; return focus }
+    const style = { marginTop: '14px', paddingTop: '10px', borderTop: `1px solid ${colors.line}`, textAlign: 'center', gap: '8px' } as const
+    if (!isAsking) return row(style, does({ key: 'reset', label: 'Reset to default', press: ask(true, 'reset-cancel') }))
+    return row({ ...style, alignItems: 'center' },
+      soft('This clears their outfits, your favourites, the schedule, and all settings. It can’t be undone.', { flex: '1 0 100%' }),
+      does({ key: 'reset-all', label: 'Reset everything', press: () => {
+        isAsking = false
+        planner.leave()
+        store.reset()
+        return 'reset'
+      } }, boxed(colors.on)),
+      does({ key: 'reset-cancel', label: 'Cancel', press: ask(false, 'reset') }, boxed(colors.line)))
+  }
+
   let page: HTMLElement | undefined
   const keyed = (key?: string) => [...tree.querySelectorAll<HTMLElement>('[data-key]')].find(one => one.dataset.key === key)
   /** Draws it all anew, but keeps the focus and, on the same side, how far down it was. */
@@ -323,9 +340,9 @@ export function createMenu(store: Store, reducedMotion: MediaQueryList) {
     const options = store.now()
     page = make('div', { overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px', flex: '1 1 auto', minHeight: '0' },
       row({ marginBottom: '12px' }, make('div', { display: 'flex', gap: '2px', border: `1px solid ${colors.line}`, borderRadius: '10px' },
-        ...sides.map(name => button(`side-${name}`, () => { side = name; draw(false) }, side === name,
+        ...sides.map(name => button(`side-${name}`, () => { side = name; isAsking = false; draw(false) }, side === name,
           { padding: '4px 16px', fontWeight: '500', borderRadius: '9px', border: edge(side === name) }, name)))),
-      ...side === 'Outfits' ? outfits(options) : animations(options))
+      ...side === 'Outfits' ? outfits(options) : animations(options), reset())
     const next = named(make('div', {
       display: 'flex', flexDirection: 'column', boxSizing: 'border-box', width: '100%', height: '100%', overflow: 'hidden',
       font: '13px/18px system-ui, sans-serif', color: colors.text, background: colors.back, colorScheme: colors.colorScheme,
@@ -359,6 +376,7 @@ export function createMenu(store: Store, reducedMotion: MediaQueryList) {
   function show(him: DOMRect, whom: number, anchor: Element | null, focused: Element | null) {
     who = whom
     side = 'Outfits'
+    isAsking = false
     // A mini that was clicked is there to be dressed.
     if (whom > 0 && (isForAll(tab) || tab === 'schedule')) tab = 'sets'
     colors = isDark(anchor) ? dark : light

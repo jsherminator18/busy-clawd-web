@@ -110,6 +110,8 @@ Right-click Clawd or one of his minis to open his menu:
 - **Outfits** dresses all six at once, as pirates, wizards, a film crew, and more. You can also click one of them at the top to pick a set, hat, clothes, or accessory just for them, and save your own looks as favourites. **Schedule** dresses them by the clock or the calendar, such as pyjamas in the evening or party hats at New Year. When the time is over, they change back.
 - **Animations** lets you choose how he turns up, which computers he uses, his silly thoughts, whether he celebrates, and what he does while he waits or is out of usage. That includes taking two minis to the bar, which he only does if you pick it. You also pick how many minis may stand beside him there, whether a clock shows when your usage comes back, and whether he moves. If animations are turned off on your computer, he holds still until you turn that on.
 
+**Reset to default**, at the bottom of the menu, clears everything you picked, including your favourites and schedule. He asks first.
+
 To get your browser's own menu instead, hold Shift while you right-click.
 
 **Only in the [desktop plugin](docs/desktop-plugin.md):** messages between agents and sessions, and the scene for an agent that fails.

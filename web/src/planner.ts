@@ -156,6 +156,8 @@ export function createPlanner(store: Store, titleOf: (everyone: Everyone) => str
   }
 
   return {
+    /** Leaves what is being added or changed. */
+    leave() { draft = undefined },
     /** Everything there is to show. While something is being added or changed, that is instead of the list. */
     now(options: Options) {
       const { entries } = options.schedule

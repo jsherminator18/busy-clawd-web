@@ -70,6 +70,23 @@ test('keeps what is picked, hears of other tabs, and does without storage', t =>
   assert.equal(without.now().most, 1)
 })
 
+test('forgets everything that was picked', t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 11, 10) })
+  const kept = storage()
+  const store = open(t)
+  const [asItCame, before] = [JSON.stringify(store.now()), store.now().everyone.him.hat]
+  assert.equal(before, 'santa')
+  store.wear(() => ({ ...bare, him: { hat: 'pirate' } }))
+  store.change({ favourites: [store.now().everyone], most: 0, movement: 'never', hasClock: true, chosen: { 'idle/*': false } })
+  store.plan({ is: 'put', entry: { id: 'a', isOn: true, everyone: bare, from: 0, to: 48, days: [0, 1, 2, 3, 4, 5, 6] } })
+  assert.ok(store.now().plan)
+  store.reset()
+  // That includes his hat for the season.
+  assert.equal(JSON.stringify(store.now()), asItCame)
+  assert.equal(JSON.stringify(open(t).now()), asItCame)
+  assert.deepEqual(JSON.parse(kept.get('busy-clawd-web')), plain)
+})
+
 test('takes over what other tabs picked while the page was left', t => {
   const kept = storage()
   const store = open(t)
