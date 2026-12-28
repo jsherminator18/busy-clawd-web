@@ -2,8 +2,8 @@
 export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team' | 'message' | 'compact' | 'waiting'
 /** How a response ended. `stopped` is any end that isn't an answer. */
 export type Ending = 'done' | 'stopped'
-/** He is `spent` while there is no usage left, and `offline` while the page says the connection is lost and he tries to get through. Both are over once the next response starts. */
-export type Activity = 'idle' | 'spent' | 'offline' | 'working' | Ending | Step
+/** He is `spent` while there is no usage left, and `offline` while the page says the connection is lost and he tries to get through. Both are over once the next response starts. After compacting he is `compacted` if that worked. */
+export type Activity = 'idle' | 'spent' | 'offline' | 'working' | 'compacted' | Ending | Step
 
 /** How a command that ran in the background ended, unless it simply finished. */
 export type Cut = 'failed' | 'stopped'
@@ -27,6 +27,8 @@ export type Signals = {
   ending?: Ending
   spent?: boolean
   offline?: boolean
+  /** Whether the page says that something went wrong. */
+  hasError?: boolean
   /** Agents still at work keep him at his desk after the response. */
   agents?: number
   reset?: boolean
@@ -37,7 +39,7 @@ const settlingMs = 180
 const crewStaysMs = 5000
 
 export const isResting = (activity: Activity | undefined): boolean =>
-  activity === undefined || activity === 'idle' || activity === 'spent' || activity === 'done' || activity === 'stopped'
+  activity === undefined || activity === 'idle' || activity === 'spent' || activity === 'done' || activity === 'stopped' || activity === 'compacted'
 
 export function createTracker() {
   let activity: Activity = 'idle'
@@ -57,13 +59,17 @@ export function createTracker() {
         // A stop control can disappear briefly while the composer replaces it.
         deadline ??= nowMs + settlingMs
         if (nowMs >= deadline) {
-          activity = signals.ending ?? 'done'
+          // Nothing was answered, so there is nothing to celebrate.
+          activity = activity === 'compact' && signals.ending !== 'stopped' ? 'compacted' : signals.ending ?? 'done'
           deadline = null
         }
-      } else if (activity !== 'idle' && signals.ending) {
+      } else if (activity !== 'idle' && activity !== 'compacted' && signals.ending) {
         // The page can say so a little later than the stop control goes.
         activity = signals.ending
       }
+
+      // That it didn't work can also show a little later.
+      if (activity === 'compacted' && (signals.hasError || signals.ending === 'stopped')) activity = 'idle'
 
       const shown = !isResting(activity) ? activity : signals.offline ? 'offline' : signals.agents ? 'team' : signals.spent ? 'spent' : activity
       if (shown === 'spent' || shown === 'offline') wasCutOff = true

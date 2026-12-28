@@ -116,7 +116,7 @@ To get your browser's own menu instead, hold Shift while you right-click.
 
 ## Privacy
 
-He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests and asks for no special userscript permissions. The only thing he stores is what you pick in his menu, which stays in your browser's storage for claude.ai.
+He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests and asks for no special userscript permissions. He only stores what you pick in his menu, how he last turned up, and what he last did while you were out of usage, so that he doesn't repeat himself. All of that stays in your browser's storage for claude.ai.
 
 To pick a scene, he looks at:
 

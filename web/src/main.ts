@@ -1,9 +1,10 @@
-import { nextArrival } from '../../hooks/arrivals'
+import { ARRIVALS, nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
 import { createCrew, createTracker, isResting } from './activity'
 import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals, readUsage } from './claude'
 import { createDebug } from './debug'
 import { createMenu } from './menu'
+import { createMemory } from './memory'
 import { createOptions, looksEvery } from './options'
 import { isCovered, positionCanvas } from './placement'
 import { createRenderer } from './renderer'
@@ -51,7 +52,6 @@ function mount() {
   let renderer: ReturnType<typeof createRenderer> = null
   let scene = createScene()
   let session = ''
-  let arrival: number | undefined
   let stoppedAt = -Infinity
   let openedAt = -Infinity
   let readAt = -Infinity
@@ -62,6 +62,7 @@ function mount() {
   let tracker = createTracker()
   let crewTracker = createCrew()
   const usage = createUsage()
+  const memory = createMemory()
   let resetsAt: number | undefined
   let timer = 0
   let frame = 0
@@ -105,8 +106,9 @@ function mount() {
     if (anchor && session !== location.pathname) {
       session = location.pathname
       openedAt = now
-      arrival = nextArrival(arrival, options.now().chosen)
-      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked, resetsAt: () => options.now().hasClock ? resetsAt : undefined })
+      const arrival = nextArrival(memory.last('arrival'), options.now().chosen)
+      if (arrival !== undefined) memory.keep('arrival', ARRIVALS[arrival].id)
+      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked, memory, resetsAt: () => options.now().hasClock ? resetsAt : undefined })
       renderer?.pause()
       renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()

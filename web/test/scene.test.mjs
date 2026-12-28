@@ -355,6 +355,25 @@ test('waits out usage in any way that is ticked and possible, by turns', () => {
   assert.equal(still('spent', scene), poses[2])
 })
 
+test('smiles at the last line only if compacting worked', () => {
+  // Only smiling eyes are made of six small squares.
+  const smiles = pictures => [...pictures].filter(picture => picture.match(/,2,2,"#1f1e1d"/g)?.length === 6).length
+  const ending = activity => {
+    const watch = watching(createScene())
+    assert.equal(smiles(watch('compact', 200)), 0)
+    return watch(activity, 150)
+  }
+  assert.ok(smiles(ending('compacted')) > 5)
+  assert.equal(smiles(ending('idle')), 0)
+})
+
+test('waits out usage in another way than before a reload', () => {
+  const kept = []
+  const pose = last => still('spent', createScene({ memory: { last: () => last, keep: (_, id) => kept.push(id) } }))
+  assert.notEqual(pose('slump'), pose('nightcap'))
+  assert.deepEqual(kept, ['nightcap', 'slump'])
+})
+
 test('does something silly in a long think now and then, if that is ticked', () => {
   const thinks = (chosen, random) => {
     const { scene, pick } = picking({ random: () => random })

@@ -140,10 +140,11 @@ export function isScrolledAway(): boolean {
 export const readUsage = (): string | undefined =>
   document.querySelector(usageButton)?.getAttribute('aria-label') ?? undefined
 
-/** Whether the page says that it lost the connection. */
-function isOffline(): boolean {
+/** What the page says went wrong, and whether that is the connection. */
+function readError(): Pick<Signals, 'hasError' | 'offline'> {
   const headline = document.querySelector(errorHeadline)
-  return !!headline && !headline.closest(excludedContainer) && /^connection lost\b/i.test(headline.textContent?.trim() ?? '')
+  if (!headline || headline.closest(excludedContainer)) return {}
+  return { hasError: true, ...(/^connection lost\b/i.test(headline.textContent?.trim() ?? '') && { offline: true }) }
 }
 
 /** Whether a text change is in a line he reads. Its words can change without any element or attribute changing. */
@@ -244,7 +245,7 @@ export function readSignals(anchor: HTMLElement): Signals {
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
   if (!controls.length && !(codeComposer &&
       (document.querySelector(workingLine + '[data-turn-working="true"]') || (isResponding() && isScrolledAway())))) {
-    return { generating: false, ending: readEnding(), ...(isOffline() && { offline: true }) }
+    return { generating: false, ending: readEnding(), ...readError() }
   }
   const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)
   return step ? { generating: true, step } : { generating: true }

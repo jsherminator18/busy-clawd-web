@@ -45,19 +45,23 @@ async function fixture(t, file, month = 6, past = 0) {
     headers: { 'Content-Security-Policy': "default-src 'none'; style-src 'none'; script-src 'none'" },
     body: '<!doctype html><main></main>',
   }))
-  await page.goto('https://claude.ai/code')
-  await page.evaluate(() => {
-    history.pushState({}, '', '/code/session_example')
-    sessionStorage.setItem('busy-clawd-failed-parts', JSON.stringify([JSON.stringify(['no longer wanted', 'in page: <i></i>'])]))
-  })
-  const session = await page.context().newCDPSession(page)
-  const { frameTree } = await session.send('Page.getFrameTree')
-  const { executionContextId } = await session.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id })
-  for (let i = 0; i < 2; i++) {
-    const result = await session.send('Runtime.evaluate', { expression: script, contextId: executionContextId })
-    assert.equal(result.exceptionDetails, undefined)
+  /** Opens the page, or opens it afresh. */
+  const load = async () => {
+    await page.goto('https://claude.ai/code')
+    await page.evaluate(() => {
+      history.pushState({}, '', '/code/session_example')
+      sessionStorage.setItem('busy-clawd-failed-parts', JSON.stringify([JSON.stringify(['no longer wanted', 'in page: <i></i>'])]))
+    })
+    const session = await page.context().newCDPSession(page)
+    const { frameTree } = await session.send('Page.getFrameTree')
+    const { executionContextId } = await session.send('Page.createIsolatedWorld', { frameId: frameTree.frame.id })
+    for (let i = 0; i < 2; i++) {
+      const result = await session.send('Runtime.evaluate', { expression: script, contextId: executionContextId })
+      assert.equal(result.exceptionDetails, undefined)
+    }
   }
-  return { page, errors }
+  await load()
+  return { page, errors, load }
 }
 
 test('diagnostic build follows composer changes under restrictive CSP', async t => {
@@ -699,5 +703,24 @@ test('a right-click on what covers him is for that', async t => {
   await menu.waitFor()
   assert.equal(await page.evaluate(() => document.body.dataset.heard), '1')
   assert.equal(await page.locator('canvas[data-busy-clawd]').evaluate(c => c.style.pointerEvents), 'none')
+  assert.deepEqual(errors, [])
+})
+
+test('turns up in another way after a reload', async t => {
+  const { page, errors, load } = await fixture(t, 'busy-clawd-web.user.js')
+  const arrival = async () => {
+    await still(page, '400px')
+    return page.evaluate(() => JSON.parse(localStorage.getItem('busy-clawd-web-last')).arrival)
+  }
+  assert.ok(await arrival())
+  // With two ways ticked he takes turns.
+  await page.evaluate(() => localStorage.setItem('busy-clawd-web', JSON.stringify({ chosen: { 'arrive/*': false, 'arrive/climb': true, 'arrive/drop': true } })))
+  const seen = []
+  for (let i = 0; i < 5; i++) {
+    await load()
+    seen.push(await arrival())
+  }
+  for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1])
+  assert.deepEqual([...new Set(seen)].sort(), ['climb', 'drop'])
   assert.deepEqual(errors, [])
 })

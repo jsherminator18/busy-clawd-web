@@ -12,6 +12,7 @@ import { maybeSilly } from '../../hooks/thoughts'
 import { NOBODY } from '../../hooks/wardrobe'
 import { isResting, isSameCrew, nobody } from './activity'
 import type { Activity } from './activity'
+import type { Memory } from './memory'
 import type { Options as Picked } from './options'
 
 /** The work he does himself. It stays on his screen while he thinks about what is next. */
@@ -35,10 +36,12 @@ type Options = {
   picked?: () => Pick<Picked, 'everyone' | 'most' | 'chosen'>
   /** When there is usage again, if the page says so. */
   resetsAt?: () => number | undefined
+  /** What he did last, also before a reload. */
+  memory?: Memory
 }
 
 export function createScene({
-  random = Math.random, isWatched = () => true, arrives, resetsAt = () => undefined,
+  random = Math.random, isWatched = () => true, arrives, resetsAt = () => undefined, memory,
   picked = () => ({ everyone: NOBODY, most: MOST_HELPERS, chosen: {} }),
 }: Options = {}) {
   let live: Live | undefined
@@ -65,7 +68,7 @@ export function createScene({
   let isStale = false
   /** What he does while there is no usage, and what he did the last time, so that they take turns. */
   let spent: Spent | undefined
-  let lastSpent: string | undefined
+  let lastSpent = memory?.last('spent')
   /** What he did last, and which silly thing he is to do in this think, if any and if it lasts. */
   let last: Doing['act'] | undefined
   let silly: number | undefined
@@ -79,6 +82,7 @@ export function createScene({
     const how = spent && turn && can(turn) && isTicked(SPENT, turn, chosen) ? spent.how : pick(SPENT, chosen, lastSpent, can, random)?.id ?? 'slump'
     const until = resetsAt()
     if (spent?.how === how && spent.until === until) return false
+    if (spent?.how !== how) memory?.keep('spent', how)
     lastSpent = how
     // Whether the hours are counted to twelve is up to the browser's language.
     spent = { isAtDesk: spent?.isAtDesk ?? isAtDesk, from: spent?.from ?? Date.now(), how, ...(until !== undefined && { until, isTwelve: true }) }
@@ -88,6 +92,7 @@ export function createScene({
   const act = (still: boolean): Doing['act'] => {
     switch (activity) {
       case undefined:
+      case 'compacted':
       case 'idle': return 'idle'
       case 'spent': return 'spent'
       case 'offline': return 'stuck'
@@ -115,6 +120,8 @@ export function createScene({
     }
     return { act: now, task, computer, helpers, born,
       ...(silly !== undefined && { silly }), ...(spent && { spent }),
+      // He smiles at the last line then.
+      ...(activity === 'compacted' && { isCompacted: true }),
       ...(hadShell && { shell: crew.hasShell ? 'running' as const : crew.shellEnd ?? 'completed' as const }) }
   }
   /** Tells him what is new. The page can say how a command ended only after he took it to have simply finished. */

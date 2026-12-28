@@ -59,6 +59,19 @@ test('is offline only while nothing is going on, whatever else there is', () => 
   ])
 })
 
+test('is only glad about compacting that worked', () => {
+  const compact = { generating: true, step: 'compact' }
+  const after = (...entries) => replay([[0, compact, 'compact'], [10, ready, 'compact', 180], ...entries])
+  // The page can still say how the response before that ended.
+  after([190, { generating: false, ending: 'done' }, 'compacted'], [200, { generating: false, ending: 'done' }, 'compacted'], [210, generating, 'working'])
+  after([190, { generating: false, hasError: true }, 'idle'], [200, ready, 'idle'])
+  after([190, { generating: false, ending: 'stopped' }, 'stopped'])
+  // It can say later that it didn't work.
+  after([190, ready, 'compacted'], [500, { generating: false, hasError: true }, 'idle'], [600, ready, 'idle'])
+  // Work that goes on is celebrated as ever.
+  after([20, generating, 'working'], [30, ready, 'working', 180], [210, ready, 'done'])
+})
+
 test('is out of usage only while nothing is going on', () => {
   replay([
     [0, { generating: false, spent: true }, 'spent'],

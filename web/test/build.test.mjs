@@ -22,10 +22,11 @@ for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
       ...(latest && !file.includes('debug') ? [['updateURL', latest], ['downloadURL', latest]] : []),
     ])
     assert.doesNotMatch(bundle, /claude-code|unsafeWindow|\beval\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|document\.cookie/)
-    // What is picked in his menu is all that is kept, in one place.
+    // What is picked in his menu and what he did last is all that is kept, each in one place.
     const uses = [...bundle.matchAll(/localStorage\.(\w+)\((\w+)/g)]
-    assert.deepEqual(uses.map(([, use]) => use), ['getItem', 'setItem'])
-    for (const [, , key] of uses) assert.ok(bundle.includes(`var ${key} = "busy-clawd-web";`))
+    assert.deepEqual(uses.map(([, use]) => use).sort(), ['getItem', 'getItem', 'setItem', 'setItem'])
+    const places = new Set(uses.map(([, , key]) => new RegExp(`var ${key} = "(.*)";`).exec(bundle)?.[1]))
+    assert.deepEqual([...places].sort(), ['busy-clawd-web', 'busy-clawd-web-last'])
     assert.equal(bundle.match(/localStorage/g).length, uses.length)
     // Only the diagnostic build keeps a list of labels and page parts, in this tab.
     assert.equal(/sessionStorage|Phrases|Page parts/.test(bundle), file.includes('debug'))
