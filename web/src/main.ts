@@ -1,13 +1,14 @@
 import { nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
 import { createCrew, createTracker, isResting } from './activity'
-import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals } from './claude'
+import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals, readUsage } from './claude'
 import { createDebug } from './debug'
 import { createMenu } from './menu'
 import { createOptions } from './options'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
+import { createUsage } from './usage'
 
 declare const DIAGNOSTICS: boolean
 
@@ -17,6 +18,8 @@ const stopsWithin = 3000
 const opensWithin = 3000
 // How often the page is read while it changes. Text can stream in with every frame.
 const readEvery = 100
+// How often he looks whether there is usage again. A timer stands still while the computer sleeps.
+const looksEvery = 60_000
 
 if (location.origin === 'https://claude.ai' && window.top === window &&
     !document.querySelector('canvas[data-busy-clawd]')) {
@@ -56,6 +59,8 @@ function mount() {
   let anchor: HTMLElement | null = null
   let tracker = createTracker()
   let crewTracker = createCrew()
+  const usage = createUsage()
+  let resetsAt: number | undefined
   let timer = 0
   let frame = 0
   const resize = new ResizeObserver(schedule)
@@ -99,7 +104,7 @@ function mount() {
       session = location.pathname
       openedAt = now
       arrival = nextArrival(arrival, options.now().chosen)
-      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked: options.now })
+      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked: options.now, resetsAt: () => resetsAt })
       renderer?.pause()
       renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()
@@ -123,7 +128,12 @@ function mount() {
       if (!read.generating) tracker = createTracker()
     }
     const { crew, delay: crewDelay } = crewTracker.update(seen, now, readNotice(), !seen && (read.step === 'waiting' || isScrolledAway()))
-    const signals = { ...read, agents: crew.agents }
+    const clockTime = Date.now()
+    const { until, isOver } = usage.update(readUsage(), clockTime)
+    // His clock moves on even if nothing on the page does.
+    if (until !== undefined) renderer.refresh()
+    resetsAt = until
+    const signals = { ...read, spent: read.spent && !isOver, agents: crew.agents }
     // For when the page doesn't say how it ended.
     if (now - stoppedAt < stopsWithin) signals.ending ??= 'stopped'
     const { activity, delay } = tracker.update(signals, now)
@@ -131,7 +141,8 @@ function mount() {
     report(activity + (crew.agents ? ` + ${crew.agents} agents` : '') + (crew.hasShell ? ' + background command' : crew.shellEnd ? ` + command ${crew.shellEnd}` : ''))
     renderer.show(activity, motion.matches && options.now().movement !== 'always', crew, room)
     clearTimeout(timer)
-    const next = Math.min(delay ?? Infinity, crewDelay ?? Infinity)
+    const next = Math.min(delay ?? Infinity, crewDelay ?? Infinity,
+      until === undefined || isOver ? Infinity : Math.min(looksEvery, until - clockTime))
     if (next < Infinity) timer = window.setTimeout(schedule, next)
   }
 

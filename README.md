@@ -88,6 +88,7 @@ In some browsers, just opening the link brings up the install page too.
 - **If subagents are still at work after the response,** he stays at his desk to watch them. How many minis fit depends on how wide the message box is.
 - **The small terminal** is there while he isn't at his desk. It ends with a green tick, or a red cross if the command failed.
 - **After five quiet minutes** he falls asleep. Click him to wake him up.
+- **When you are out of usage,** a small clock shows when there is some again: the day, or the time once it is less than 20 hours away. When that time comes, he wakes up.
 - **In a long think** he now and then does something silly, such as juggling his three dots or getting rained on.
 - **He turns up in one of nine ways** when you open a session or reload.
 - **In December** he wears a Santa hat from the 1st to the 30th, until you pick an outfit yourself.
@@ -107,7 +108,7 @@ Right-click Clawd or one of his minis to open his menu:
 
 To get your browser's own menu instead, hold Shift while you right-click.
 
-**Only in the [desktop plugin](docs/desktop-plugin.md):** the schedule for outfits, messages between agents and sessions, the scenes for an agent that fails and a lost connection, and the clock that shows when there is usage again.
+**Only in the [desktop plugin](docs/desktop-plugin.md):** the schedule for outfits, messages between agents and sessions, and the scenes for an agent that fails and a lost connection.
 
 ## Privacy
 
@@ -119,10 +120,10 @@ To pick a scene, he looks at:
 - the short labels of the steps that are running, such as "Running a command", which Claude may have worded
 - the words beside the timer, such as "1.5K tokens", "Thinking", and "2 subagents working"
 - whether Claude is waiting for your answer, how a response ended, and how a background command ended
-- the percentage on the usage button
+- the percentage on the usage button, and when it says your usage resets
 - clicks and right-clicks on himself, clicks on the stop button, and the Escape key
 - the page's background color, so that his menu matches it
-- today's date, for his Santa hat
+- your computer's clock, for his Santa hat and for when there is usage again
 
 ## Development
 

@@ -381,3 +381,45 @@ test('does something silly in a long think now and then, if that is ticked', () 
   }
   assert.ok(Math.abs(thinks({ 'silly/*': false }, 0) - never) <= 20)
 })
+
+test('has a clock that says when there is usage again, and wakes him', t => {
+  const start = new Date(2026, 11, 28, 15).getTime()
+  t.mock.timers.enable({ apis: ['Date'], now: start })
+  const tuesday = new Date(2026, 11, 29, 5).getTime()
+  for (const id of ['slump', 'nightcap', 'bar']) {
+    let resetsAt
+    const now = { everyone: bare, most: 5, chosen: { 'spent/*': false, [`spent/${id}`]: true } }
+    const make = () => createScene({ picked: () => now, resetsAt: () => resetsAt })
+    const without = still('spent', make())
+    resetsAt = tuesday
+    const scene = make()
+    const early = still('spent', scene)
+    assert.notEqual(early, without)
+    // It fills up as the time goes by, and the page can give another time.
+    t.mock.timers.setTime(tuesday - 60_000)
+    const late = still('spent', scene)
+    assert.notEqual(late, early)
+    resetsAt += 3_600_000
+    assert.notEqual(still('spent', scene), late)
+    t.mock.timers.setTime(start)
+
+    resetsAt = tuesday
+    const moving = make()
+    let at = 0
+    const watch = (activity, frames) => {
+      const seen = new Set()
+      for (const end = at + frames; at < end; at++) seen.add(JSON.stringify(moving.frame(activity, at, false)))
+      return seen.size
+    }
+    watch('spent', 1200)
+    // Where it stands: beside him, and on its own legs at the bar.
+    assert.equal(moving.whoIsAt(70, 42), 0)
+    const resting = watch('spent', 40)
+    const ringing = watch('idle', 40)
+    // It shakes as it rings. At the bar it is a board, and they have a last toast.
+    if (id !== 'bar') assert.ok(ringing > resting, `${id}: ${ringing}, ${resting}`)
+    watch('idle', 300)
+    assert.equal(moving.whoIsAt(70, 42), undefined)
+    assert.equal(moving.whoIsAt(30, 40), 0)
+  }
+})

@@ -32,9 +32,11 @@ type Options = {
   arrives?: number
   /** What they wear, how many minis there may be, and what is ticked of all he can do. */
   picked?: () => Pick<Picked, 'everyone' | 'most' | 'chosen'>
+  /** When there is usage again, if the page says so. */
+  resetsAt?: () => number | undefined
 }
 
-export function createScene({ random = Math.random, isWatched = () => true, arrives, picked }: Options = {}) {
+export function createScene({ random = Math.random, isWatched = () => true, arrives, picked, resetsAt }: Options = {}) {
   let live: Live | undefined
   let activity: Activity | undefined
   let reduced: boolean | undefined
@@ -71,11 +73,12 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     // He takes two minis to the bar, which need the room beside him.
     const can = ({ id }: { id: string }) => id !== 'bar' || (most >= 2 && crew.agents === 0 && !crew.hasShell)
     const turn = SPENT.turns.find(({ id }) => id === spent?.how)
-    if (spent && turn && can(turn) && isTicked(SPENT, turn, chosen)) return false
-    const how = pick(SPENT, chosen, lastSpent, can, random)?.id ?? 'slump'
-    if (spent?.how === how) return false
+    const how = spent && turn && can(turn) && isTicked(SPENT, turn, chosen) ? spent.how : pick(SPENT, chosen, lastSpent, can, random)?.id ?? 'slump'
+    const until = resetsAt?.()
+    if (spent?.how === how && spent.until === until) return false
     lastSpent = how
-    spent = { isAtDesk, from: 0, ...spent, how }
+    // Whether the hours are counted to twelve is up to the browser's language.
+    spent = { isAtDesk: spent?.isAtDesk ?? isAtDesk, from: spent?.from ?? Date.now(), how, ...(until !== undefined && { until, isTwelve: true }) }
     return true
   }
 
@@ -120,7 +123,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   }
   const start = (still: boolean, arrives?: number): Live => {
     const { everyone, most, chosen } = picked?.() ?? {}
-    return begin(doing(still), everyone, arrives, most, chosen)
+    return begin(doing(still), everyone, arrives, most, chosen, Date.now())
   }
   const draw = (live: Live): readonly Part[] => {
     greet(live, false)
@@ -166,6 +169,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         else tell(live)
       }
       isStale = false
+      live.now = Date.now()
 
       if (reduced) {
         const shown = live.shown && { act: live.shown.act, t: live.shown.act === 'zeds' ? STILL_PAGE : 18 }

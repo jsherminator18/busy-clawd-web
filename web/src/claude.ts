@@ -134,9 +134,11 @@ export function isScrolledAway(): boolean {
   return !!scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > nearEnd
 }
 
-/** Whether a usage window is full. */
-const isSpent = (): boolean =>
-  /\b100%/.test(document.querySelector(usageButton)?.getAttribute('aria-label') ?? '')
+/** What the usage button says: how full a window is, and when it starts over. */
+export const readUsage = (): string | undefined =>
+  document.querySelector(usageButton)?.getAttribute('aria-label') ?? undefined
+/** Whether that window is full. */
+const isSpent = (): boolean => /\b100%/.test(readUsage() ?? '')
 
 /** Whether a text change is in a line he reads. Its words can change without any element or attribute changing. */
 export const inStatusText = (node: Node): boolean => !!node.parentElement?.closest(`${workingLine}, ${announcer}`)

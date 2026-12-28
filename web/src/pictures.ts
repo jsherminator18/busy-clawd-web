@@ -126,9 +126,8 @@ export const shelves: readonly Shelf[] = [
     kind: SPENT,
     picture: which => {
       const { id } = SPENT.turns[which]
-      // Without the clock of the desktop plugin: the page's label isn't read for when there is usage again.
       return {
-        parts: aside(() => frame(id === 'slump' ? 'nap' : id === 'bar' ? 'bar' : 'spent', middleOf(SPENT.turns[which]), 2, { act: 'zeds', t: STILL_PAGE }, nobody, 0, undefined, false, { cap: 1, cocoa: 1 })),
+        parts: aside(() => frame(id === 'slump' ? 'nap' : id === 'bar' ? 'bar' : 'spent', middleOf(SPENT.turns[which]), 2, { act: 'zeds', t: STILL_PAGE }, nobody, 0, undefined, false, { cap: 1, cocoa: 1, clock: { text: '16:05', gone: 0.5, up: 1 } })),
         view: [0, 0, 96, 48], scale: 4 / 3,
       }
     },

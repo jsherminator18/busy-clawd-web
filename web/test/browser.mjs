@@ -7,9 +7,9 @@ const composer = '<fieldset><div contenteditable="true" class="ProseMirror"><br>
 
 const label = (button, text) => button.evaluate((b, value) => b.setAttribute('aria-label', value), text)
 
-/** It is June, unless it is said to be something else: in December he has a hat on. */
-async function fixture(t, file, month = 6) {
-  const script = `Date.now = () => ${new Date(2026, month - 1, 10).getTime()} + performance.now();\n` + await readFile('dist/' + file, 'utf8')
+/** It is midnight in June, unless it is said to be something else: in December he has a hat on. `past` is how many seconds after midnight. */
+async function fixture(t, file, month = 6, past = 0) {
+  const script = `Date.now = () => ${new Date(2026, month - 1, 10, 0, 0, past).getTime()} + performance.now();\n` + await readFile('dist/' + file, 'utf8')
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' })
   t.after(() => browser.close())
   const page = await browser.newPage({ deviceScaleFactor: 2 })
@@ -574,5 +574,33 @@ test('his Santa hat goes with the first thing that is picked', async t => {
   await button('Suit').click()
   await button('Clawd: Suit').waitFor()
   assert.deepEqual(await kept(), { clothes: 'suit' })
+  assert.deepEqual(errors, [])
+})
+
+test('a clock says when there is usage again, and it is over on time', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web-debug.user.js', 6, 45)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(html => {
+    document.querySelector('main').style.marginTop = '200px'
+    document.querySelector('main').innerHTML = html + '<button id="usage"></button>'
+  }, composer)
+  const check = state => page.locator('[data-busy-clawd-status]').filter({ hasText: 'Busy Clawd · ' + state }).waitFor()
+  const say = text => label(page.locator('#usage'), text)
+  const pixels = () => page.locator('canvas[data-busy-clawd]').evaluate(c => c.toDataURL())
+  await say('Usage: Weekly · all models: 63%, Resets Thu 5:00 AM')
+  await check('idle')
+  await page.waitForTimeout(3100)
+  await say('Usage: Weekly · all models: 100%')
+  await check('spent')
+  const without = await pixels()
+  await say('Usage: Weekly · all models: 100%, Resets Thu 5:00 AM')
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, without)
+  // It is over a quarter of a minute after the page opened, and nothing on the page changes then.
+  await say('Usage: 5-hour limit: 100%, Resets 12:01 AM')
+  await page.waitForTimeout(300)
+  await check('spent')
+  assert.ok(await page.evaluate(() => performance.now()) < 14_500)
+  await page.locator('[data-busy-clawd-status]').filter({ hasText: /· (idle|done|stopped)/ }).waitFor({ timeout: 16_000 })
+  assert.ok(await page.evaluate(() => performance.now()) > 14_900)
   assert.deepEqual(errors, [])
 })
