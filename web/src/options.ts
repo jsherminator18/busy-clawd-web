@@ -1,6 +1,7 @@
 import type { Everyone, Movement } from '../../types'
 import { MOST_HELPERS } from '../../hooks/pixels'
-import { chosenFrom } from '../../hooks/repertoire'
+import { IDLE } from '../../hooks/idles'
+import { chosenFrom, tickedOf } from '../../hooks/repertoire'
 import type { Chosen } from '../../hooks/repertoire'
 import { isInSeason, seasonEdge } from '../../hooks/schedule'
 import { everyoneFrom, favouritesFrom, NOBODY } from '../../hooks/wardrobe'
@@ -19,11 +20,16 @@ type Kept = {
   chosen: Chosen
 }
 /** The same as it counts now. */
-export type Options = Kept & { everyone: Everyone; isUnpicked: boolean }
+export type Options = Kept & { everyone: Everyone; isUnpicked: boolean; /** What is ticked, but for what isn't for this time of year. */ inSeason: Chosen }
 
 const storageKey = 'busy-clawd-web'
 /** What he has on from the first to the 30th of December, until something is picked. */
 export const seasonal: Everyone = { ...NOBODY, him: { hat: 'santa' } }
+/** He only shivers in December, January, and February, unless there is nothing else he may do. */
+export const wintry = 'shiver'
+const isWinter = (now: number) => [11, 0, 1].includes(new Date(now).getMonth())
+const inSeason = (chosen: Chosen, now: number): Chosen =>
+  isWinter(now) || !tickedOf(IDLE, chosen).some(({ id }) => id !== wintry) ? chosen : { ...chosen, [`${IDLE.id}/${wintry}`]: false }
 /** The season is looked at this often at least, as a timer stands still while the computer sleeps. */
 const looksEvery = 3_600_000
 
@@ -54,6 +60,7 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
     ...kept,
     everyone: kept.everyone ?? (isInSeason(Date.now()) ? seasonal : NOBODY),
     isUnpicked: kept.everyone === undefined,
+    inSeason: inSeason(kept.chosen, Date.now()),
   })
   let now = work()
   const update = () => {
@@ -70,7 +77,8 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
 
   let timer = 0
   const watchSeason = () => {
-    if (work().everyone !== now.everyone) update()
+    const next = work()
+    if (next.everyone !== now.everyone || JSON.stringify(next.inSeason) !== JSON.stringify(now.inSeason)) update()
     const at = Date.now()
     timer = Number(setTimeout(watchSeason, Math.min(looksEvery, Math.max(1000, seasonEdge(at) - at))))
   }

@@ -10,6 +10,7 @@ import { CHEER, COMPUTER, frame } from '../../hooks/scenes'
 import { SPENT } from '../../hooks/spent'
 import { SILLY } from '../../hooks/thoughts'
 import { dress, sew } from '../../hooks/wardrobe'
+import { wintry } from './options'
 
 /** The pictures in his menu, drawn with the same pieces as he is. */
 export type Picture = { parts: readonly Part[]; view: readonly [x: number, y: number, w: number, h: number]; scale: number }
@@ -116,7 +117,7 @@ export const shelves: readonly Shelf[] = [
     }),
   },
   {
-    kind: IDLE,
+    kind: { ...IDLE, turns: IDLE.turns.map(turn => turn.id === wintry ? { ...turn, name: `${turn.name} (in winter)` } : turn) },
     picture: which => ({
       parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, { which, t: middleOf(IDLE.turns[which]) })),
       view: [LEFT + 5, 16, 44, 32], scale: 2,

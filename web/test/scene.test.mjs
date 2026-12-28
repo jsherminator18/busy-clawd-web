@@ -152,11 +152,11 @@ test('passes the time only while someone is watching', t => {
 })
 
 test('wanders off into the place of the minis only while there is room and nobody is there', t => {
-  // The idles that wander are the last ones, and this has him pick the very last.
-  assert.ok(IDLES.at(-1).at)
+  assert.ok(IDLES.find(({ id }) => id === 'trip').at)
+  const chosen = { 'idle/*': false, 'idle/trip': true }
   t.mock.method(Math, 'random', () => 0.999)
   const reaches = (room, agents) => {
-    const scene = createScene()
+    const scene = createScene({ picked: () => ({ everyone: bare, most: 5, chosen }) })
     let left = Infinity
     for (let i = 0; i < 450; i++) {
       const parts = scene.frame('idle', i, false, { agents, hasShell: false }, room)

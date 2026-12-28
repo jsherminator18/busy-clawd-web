@@ -91,6 +91,7 @@ In some browsers, just opening the link brings up the install page too.
 - **When you are out of usage,** he rests until there is some again. You can turn on a small clock in his menu that shows when that is.
 - **In a long think** he now and then does something silly, such as juggling his three dots or getting rained on.
 - **He turns up in one of nine ways** when you open a session or reload.
+- **In December, January, and February** he now and then shivers while he waits.
 - **In December** he wears a Santa hat from the 1st to the 30th, until you pick an outfit yourself.
 
 **Where he is**
@@ -123,7 +124,7 @@ To pick a scene, he looks at:
 - the percentage on the usage button, and when it says your usage resets
 - clicks and right-clicks on himself, clicks on the stop button, and the Escape key
 - the page's background color, so that his menu matches it
-- your computer's clock, for his Santa hat and for when there is usage again
+- your computer's clock, for his Santa hat, his shivers, and for when there is usage again
 
 ## Development
 

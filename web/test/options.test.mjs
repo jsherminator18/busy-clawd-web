@@ -46,7 +46,7 @@ test('keeps what is picked, hears of other tabs, and does without storage', t =>
   assert.equal(store.now().most, 0)
   kept.set('busy-clawd-web', 'not json')
   tell(null)
-  assert.deepEqual(store.now(), { ...plain, everyone: bare, isUnpicked: true })
+  assert.deepEqual(store.now(), { ...plain, everyone: bare, isUnpicked: true, inSeason: { 'idle/shiver': false } })
   globalThis.localStorage = { getItem() { throw new Error() }, setItem() { throw new Error() } }
   const without = open(t)
   without.change({ most: 1 })
@@ -95,4 +95,30 @@ test('has a Santa hat from the first to the 30th of December, until something is
   store.change({ everyone: bare })
   assert.equal(hat(), undefined)
   assert.equal(open(t).now().isUnpicked, false)
+})
+
+test('shivers only in winter, unless there is nothing else he may do', t => {
+  globalThis.window = new EventTarget()
+  globalThis.localStorage = { getItem: () => null, setItem() {} }
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 10, 30, 23, 59) })
+  let changes = 0
+  const store = open(t, () => changes++)
+  const shivers = () => store.now().inSeason['idle/shiver'] !== false
+  assert.equal(shivers(), false)
+  t.mock.timers.tick(60_000)
+  assert.equal(shivers(), true)
+  for (const [date, isWinter] of [[new Date(2027, 1, 28, 12), true], [new Date(2027, 2, 1, 1), false], [new Date(2027, 6, 1), false], [new Date(2028, 0, 1), true]]) {
+    t.mock.timers.setTime(date.getTime())
+    t.mock.timers.tick(0)
+    assert.equal(shivers(), isWinter, String(date))
+  }
+  t.mock.timers.setTime(new Date(2028, 6, 1).getTime())
+  t.mock.timers.tick(0)
+  // What is ticked stays as it is, and the menu shows that.
+  assert.deepEqual(store.now().chosen, {})
+  const only = { 'idle/*': false, 'idle/shiver': true }
+  store.change({ chosen: only })
+  assert.deepEqual(store.now().inSeason, only)
+  store.change({ chosen: { ...only, 'idle/yawn': true } })
+  assert.equal(shivers(), false)
 })

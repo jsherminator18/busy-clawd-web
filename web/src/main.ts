@@ -44,6 +44,10 @@ function mount() {
     schedule()
   }, signal)
   const menu = createMenu(options)
+  const picked = () => {
+    const { everyone, most, inSeason } = options.now()
+    return { everyone, most, chosen: inSeason }
+  }
   /** What had the focus before the last press, which takes it from the message box. */
   let focused: Element | null = null
   let renderer: ReturnType<typeof createRenderer> = null
@@ -104,7 +108,7 @@ function mount() {
       session = location.pathname
       openedAt = now
       arrival = nextArrival(arrival, options.now().chosen)
-      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked: options.now, resetsAt: () => options.now().hasClock ? resetsAt : undefined })
+      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked, resetsAt: () => options.now().hasClock ? resetsAt : undefined })
       renderer?.pause()
       renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()
