@@ -7,8 +7,9 @@ const composer = '<fieldset><div contenteditable="true" class="ProseMirror"><br>
 
 const label = (button, text) => button.evaluate((b, value) => b.setAttribute('aria-label', value), text)
 
-async function fixture(t, file) {
-  const script = await readFile('dist/' + file, 'utf8')
+/** It is June, unless it is said to be something else: in December he has a hat on. */
+async function fixture(t, file, month = 6) {
+  const script = `Date.now = () => ${new Date(2026, month - 1, 10).getTime()} + performance.now();\n` + await readFile('dist/' + file, 'utf8')
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' })
   t.after(() => browser.close())
   const page = await browser.newPage({ deviceScaleFactor: 2 })
@@ -548,5 +549,30 @@ test('a right-click on him opens his menu, and what is picked there is kept', as
   await menu.waitFor()
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
   await menu.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+test('his Santa hat goes with the first thing that is picked', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web.user.js', 12)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(html => {
+    document.querySelector('main').style.marginTop = '400px'
+    document.querySelector('main').innerHTML = html
+  }, composer)
+  const canvas = page.locator('canvas[data-busy-clawd]')
+  await canvas.waitFor({ state: 'visible' })
+  const { x, y, width } = await canvas.boundingBox()
+  await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
+  const button = name => page.locator('[data-busy-clawd-menu]').getByRole('button', { name, exact: true })
+  const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('busy-clawd-web'))?.everyone?.him)
+  await button('Clawd: Santa hat').waitFor()
+  await button('Animations').click()
+  await button('Minis beside him: One').click()
+  assert.equal(await kept(), undefined)
+  await button('Outfits').click()
+  await button('Clothes').click()
+  await button('Suit').click()
+  await button('Clawd: Suit').waitFor()
+  assert.deepEqual(await kept(), { clothes: 'suit' })
   assert.deepEqual(errors, [])
 })

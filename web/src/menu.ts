@@ -3,6 +3,7 @@ import { CREWS } from '../../hooks/crews'
 import { MOST_HELPERS } from '../../hooks/pixels'
 import { asItCame, tick, tickedOf, tickNone, tickOnly } from '../../hooks/repertoire'
 import { everyoneFrom, isSameEveryone, isSameLook, NOBODY, NOTHING, WARDROBE } from '../../hooks/wardrobe'
+import { seasonal } from './options'
 import type { Options, Store } from './options'
 import { paintPicture, photo, portrait, shelves } from './pictures'
 import type { Picture } from './pictures'
@@ -118,14 +119,19 @@ export function createMenu(store: Store) {
     border: `1px solid ${isOn ? colors.on : 'transparent'}`, borderRadius: '10px',
   }, image, make('span', { ...small, overflowWrap: 'anywhere' }, name))
 
-  const wear = (everyone: Everyone) => store.change({ everyone })
+  /** The hat of the season goes with the first thing that is picked, unless that is this very hat. */
+  const wear = (how: (now: Everyone) => Everyone) => {
+    const { everyone, isUnpicked } = store.now()
+    const next = how(everyone)
+    store.change({ everyone: isUnpicked && next.him.hat === seasonal.him.hat ? how(NOBODY) : next })
+  }
   const redraw = (change: () => void) => () => { change(); draw() }
 
   const cards = ({ everyone, favourites }: Options): Node => {
     const look = lookOf(everyone, who)
-    const forAll = (key: string, name: string, all: Everyone) => card(key, name, () => wear({
-      him: part === 'minis' ? everyone.him : all.him, minis: part === 'him' ? everyone.minis : all.minis,
-    }), isSameEveryone(all, everyone), everyoneIn(all))
+    const forAll = (key: string, name: string, all: Everyone) => card(key, name, () => wear(now => ({
+      him: part === 'minis' ? now.him : all.him, minis: part === 'him' ? now.minis : all.minis,
+    })), isSameEveryone(all, everyone), everyoneIn(all))
     if (tab === 'favourites') {
       return favourites.length ? grid(134, ...favourites.map((one, i) => forAll(`favourite-${i}`, titleOf(one), one)))
         : row({ color: colors.soft }, 'None yet. Dress them up and press ☆ Save this look.')
@@ -133,11 +139,11 @@ export function createMenu(store: Store) {
     if (tab === 'crews') return grid(134, ...teams.map(({ id, name, everyone: all }) => forAll(`team-${id}`, name, all)))
     if (tab === 'sets') {
       return grid(84, ...setsFor(who).map(({ key, name, look: set }) =>
-        card(key, name, () => wear(withLook(everyone, who, set)), isSameLook(set, look), person(set, who, 'all', 2))))
+        card(key, name, () => wear(now => withLook(now, who, set)), isSameLook(set, look), person(set, who, 'all', 2))))
     }
     const slot = tab
     return grid(84, ...Object.entries(WARDROBE[slot]).map(([id, { name }]) =>
-      card(`${slot}-${id}`, name, () => wear(withLook(everyone, who, { ...look, [slot]: look[slot] === id ? undefined : id })), look[slot] === id,
+      card(`${slot}-${id}`, name, () => wear(now => withLook(now, who, { ...lookOf(now, who), [slot]: lookOf(now, who)[slot] === id ? undefined : id })), look[slot] === id,
         person({ [slot]: id }, who, slot === 'hat' ? 'head' : 'rest', 2))))
   }
 
@@ -161,8 +167,8 @@ export function createMenu(store: Store) {
         plain('star', isSaved ? '★ Remove from favourites' : '☆ Save this look', () => store.change({
           favourites: isSaved ? favourites.filter(one => !isSameEveryone(one, everyone)) : [everyone, ...favourites],
         })),
-        ...isSameLook(look, NOTHING) ? [] : [plain('undress', `Undress ${who === 0 ? 'Clawd' : `mini ${who}`}`, () => wear(withLook(everyone, who, NOTHING)))],
-        plain('undress-all', 'Undress everyone', () => wear(NOBODY)),
+        ...isSameLook(look, NOTHING) ? [] : [plain('undress', `Undress ${who === 0 ? 'Clawd' : `mini ${who}`}`, () => wear(now => withLook(now, who, NOTHING)))],
+        plain('undress-all', 'Undress everyone', () => wear(() => NOBODY)),
       ]),
       row({ margin: '10px 0', gap: '2px 6px' }, ...tabs.map(([id, name]) =>
         button(`tab-${id}`, redraw(() => { tab = id }), id === tab, { padding: '4px 7px 0', fontWeight: '500' }, name, line(id === tab)))),
@@ -216,7 +222,7 @@ export function createMenu(store: Store) {
           row({ justifyContent: 'flex-start', alignItems: 'baseline', gap: '2px 10px', marginBottom: '4px' },
             all('all', kind.turns.some(({ isExtra }) => isExtra) ? 'As it came' : 'All', asItCame(kind, chosen)),
             ...kind.mayBeNone ? [all('none', 'None', tickNone(kind, chosen))] : [], ...note ? [soft(note)] : []),
-          grid(kind.id === 'computer' ? 116 : 94, ...kind.turns.map((turn, which) => {
+          grid(kind.id === 'computer' ? 116 : kind.id === 'spent' ? 132 : 94, ...kind.turns.map((turn, which) => {
             const isOn = ticked.includes(turn)
             return make('div', {
               display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: '0', padding: '4px 0',

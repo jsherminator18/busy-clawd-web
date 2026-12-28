@@ -2,11 +2,13 @@ import type { Everyone, Movement } from '../../types'
 import { MOST_HELPERS } from '../../hooks/pixels'
 import { chosenFrom } from '../../hooks/repertoire'
 import type { Chosen } from '../../hooks/repertoire'
-import { everyoneFrom, favouritesFrom } from '../../hooks/wardrobe'
+import { isInSeason, seasonEdge } from '../../hooks/schedule'
+import { everyoneFrom, favouritesFrom, NOBODY } from '../../hooks/wardrobe'
 
-/** Everything that can be picked in his menu. */
-export type Options = {
-  everyone: Everyone
+/** What is kept of what was picked in his menu. */
+type Kept = {
+  /** What they wear, or nothing at all if nobody ever picked that. */
+  everyone?: Everyone
   favourites: readonly Everyone[]
   /** How many minis there may be beside him, however much room there is. */
   most: number
@@ -14,14 +16,20 @@ export type Options = {
   /** Which of his animations were ticked or unticked. */
   chosen: Chosen
 }
+/** The same as it counts now. */
+export type Options = Kept & { everyone: Everyone; isUnpicked: boolean }
 
 const storageKey = 'busy-clawd-web'
+/** What he has on from the first to the 30th of December, until something is picked. */
+export const seasonal: Everyone = { ...NOBODY, him: { hat: 'santa' } }
+/** The season is looked at this often at least, as a timer stands still while the computer sleeps. */
+const looksEvery = 3_600_000
 
 /** Only what there is to pick, whatever was kept: it may come from another version, or from something else on the page. */
-export function optionsFrom(kept: unknown): Options {
+export function keptFrom(kept: unknown): Kept {
   const { everyone, favourites, most, movement, chosen } = Object(kept) as Record<string, unknown>
   return {
-    everyone: everyoneFrom(everyone),
+    ...(Object(everyone) === everyone && { everyone: everyoneFrom(everyone) }),
     favourites: favouritesFrom(favourites),
     most: most === 0 || most === 1 ? most : MOST_HELPERS,
     movement: movement === 'always' ? 'always' : 'system',
@@ -29,31 +37,51 @@ export function optionsFrom(kept: unknown): Options {
   }
 }
 
-/** What was picked, kept in this browser. `changed` hears of every change, also one made in another tab. */
+/** What was picked, kept in this browser. `changed` hears of every change, also one made in another tab or by the season. */
 export function createOptions(changed: () => void, signal: AbortSignal) {
-  const load = (): Options => {
+  const load = (): Kept => {
     try {
-      return optionsFrom(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
+      return keptFrom(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
     } catch {
-      return optionsFrom(null)
+      return keptFrom(null)
     }
   }
-  let now = load()
+  let kept = load()
+  const work = (): Options => ({
+    ...kept,
+    everyone: kept.everyone ?? (isInSeason(Date.now()) ? seasonal : NOBODY),
+    isUnpicked: kept.everyone === undefined,
+  })
+  let now = work()
+  const update = () => {
+    now = work()
+    changed()
+  }
+
   window.addEventListener('storage', event => {
     // Without a key all of it was cleared.
     if (event.key !== null && event.key !== storageKey) return
-    now = load()
-    changed()
+    kept = load()
+    update()
   }, { signal })
+
+  let timer = 0
+  const watchSeason = () => {
+    if (work().everyone !== now.everyone) update()
+    const at = Date.now()
+    timer = Number(setTimeout(watchSeason, Math.min(looksEvery, Math.max(1000, seasonEdge(at) - at))))
+  }
+  watchSeason()
+  signal.addEventListener('abort', () => clearTimeout(timer))
 
   return {
     now: () => now,
-    change(some: Partial<Options>) {
-      now = optionsFrom({ ...now, ...some })
+    change(some: Partial<Kept>) {
+      kept = keptFrom({ ...kept, ...some })
       try {
-        localStorage.setItem(storageKey, JSON.stringify(now))
+        localStorage.setItem(storageKey, JSON.stringify(kept))
       } catch { /* It still counts until the page is reloaded. */ }
-      changed()
+      update()
     },
   }
 }

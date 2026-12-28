@@ -33,7 +33,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 <tr>
 <td align="center"><img src="docs/reply.gif" alt="Clawd types behind a laptop and a page fills with lines"><br><b>Writing a message</b><br>A page filling up, also when there is no step to show</td>
 <td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks, and smiles"><br><b>Finished</b><br>Two small hops</td>
-<td align="center"><img src="docs/nightcap.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa</td>
+<td align="center"><img src="docs/nightcap.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa, or asleep on his keyboard</td>
 </tr>
 </table>
 
@@ -88,7 +88,9 @@ In some browsers, just opening the link brings up the install page too.
 - **If subagents are still at work after the response,** he stays at his desk to watch them. How many minis fit depends on how wide the message box is.
 - **The small terminal** is there while he isn't at his desk. It ends with a green tick, or a red cross if the command failed.
 - **After five quiet minutes** he falls asleep. Click him to wake him up.
+- **In a long think** he now and then does something silly, such as juggling his three dots or getting rained on.
 - **He turns up in one of nine ways** when you open a session or reload.
+- **In December** he wears a Santa hat from the 1st to the 30th, until you pick an outfit yourself.
 
 **Where he is**
 
@@ -101,11 +103,11 @@ In some browsers, just opening the link brings up the install page too.
 Right-click Clawd or one of his minis to open his menu:
 
 - **Outfits** dresses all six at once, as pirates, wizards, a film crew, and more. You can also click one of them at the top to pick a set, hat, clothes, or accessory just for them, and save your own looks as favourites.
-- **Animations** lets you choose how he turns up, which computers he uses, what he does while he waits, and whether he celebrates. You also pick how many minis may stand beside him there, and whether he moves even if animations are turned off on your computer.
+- **Animations** lets you choose how he turns up, which computers he uses, his silly thoughts, whether he celebrates, and what he does while he waits or is out of usage. That includes taking two minis to the bar, which he only does if you pick it. You also pick how many minis may stand beside him there, and whether he moves even if animations are turned off on your computer.
 
 To get your browser's own menu instead, hold Shift while you right-click.
 
-**Only in the [desktop plugin](docs/desktop-plugin.md):** the schedule for outfits, messages between agents and sessions, the scenes for an agent that fails and a lost connection, the silly things he does in a long think, and falling asleep on his keyboard when usage runs out.
+**Only in the [desktop plugin](docs/desktop-plugin.md):** the schedule for outfits, messages between agents and sessions, the scenes for an agent that fails and a lost connection, and the clock that shows when there is usage again.
 
 ## Privacy
 
@@ -120,6 +122,7 @@ To pick a scene, he looks at:
 - the percentage on the usage button
 - clicks and right-clicks on himself, clicks on the stop button, and the Escape key
 - the page's background color, so that his menu matches it
+- today's date, for his Santa hat
 
 ## Development
 

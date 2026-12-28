@@ -9,12 +9,13 @@ const result = await build({
       export { frame } from '../../hooks/scenes'
       export { ARRIVALS } from '../../hooks/arrivals'
       export { IDLES } from '../../hooks/idles'
-      export { COMPUTER } from '../../hooks/scenes'`,
+      export { COMPUTER } from '../../hooks/scenes'
+      export { SILLIES } from '../../hooks/thoughts'`,
     resolveDir: 'web/src', loader: 'ts',
   },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
 })
-const { createScene: create, frame, ARRIVALS, IDLES, COMPUTER } =
+const { createScene: create, frame, ARRIVALS, IDLES, COMPUTER, SILLIES } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 // Always the same computers, so that only the activity makes a difference.
 const createScene = options => create({ random: () => 0, ...options })
@@ -313,4 +314,70 @@ test('knows who is clicked, and shows no more minis than were picked', () => {
   pick({ most: 0 })
   show()
   assert.deepEqual([...seats()].filter(who => who !== undefined), [0])
+})
+
+test('waits out usage in any way that is ticked and possible, by turns', () => {
+  const only = id => ({ 'spent/*': false, [`spent/${id}`]: true })
+  const pose = (chosen, crew, before = 'idle') => {
+    const { scene, pick } = picking()
+    pick({ chosen })
+    scene.frame(before, 0, true, crew)
+    return JSON.stringify(scene.frame('spent', 0, true, crew))
+  }
+  const poses = ['slump', 'nightcap', 'bar'].map(id => pose(only(id)))
+  // At his desk he falls asleep on his keyboard, and otherwise on the message box.
+  poses.push(pose(only('slump'), undefined, 'code'))
+  assert.equal(new Set(poses).size, 4)
+  // A command that still runs takes the room of the two minis.
+  const busy = { agents: 0, hasShell: true }
+  assert.equal(pose(only('bar'), busy), pose(only('slump'), busy))
+
+  const { scene, pick } = picking()
+  const turns = [0, 1, 2, 3].map(() => {
+    scene.frame('idle', 0, true)
+    return still('spent', scene)
+  })
+  assert.notEqual(turns[0], turns[1])
+  assert.deepEqual(turns.slice(0, 2), turns.slice(2))
+  assert.ok(!turns.includes(poses[2]))
+  // Something else is picked while he is at it.
+  pick({ chosen: only('bar') })
+  assert.equal(still('spent', scene), poses[2])
+})
+
+test('wakes up once there is usage again, and does not celebrate the answer before', () => {
+  for (const id of ['slump', 'nightcap', 'bar']) {
+    const after = over => {
+      const { scene, pick } = picking({ random: () => 0.5 })
+      pick({ chosen: { 'spent/*': false, [`spent/${id}`]: true } })
+      let at = 0
+      for (; at < 900; at++) scene.frame('spent', at, false)
+      const seen = []
+      for (; at < 1500; at++) seen.push(JSON.stringify(scene.frame(over, at, false)))
+      return seen
+    }
+    const random = Math.random
+    Math.random = () => 0.5
+    try {
+      assert.deepEqual(after('done'), after('idle'))
+    } finally { Math.random = random }
+  }
+})
+
+test('does something silly in a long think now and then, if that is ticked', () => {
+  const thinks = (chosen, random) => {
+    const { scene, pick } = picking({ random: () => random })
+    pick({ chosen })
+    const seen = new Set()
+    play(scene, 'thinking', 400, parts => seen.add(JSON.stringify(parts)))
+    return seen.size
+  }
+  const never = thinks({}, 0.9)
+  for (const { id, isAtDesk } of SILLIES) {
+    const some = thinks({ 'silly/*': false, [`silly/${id}`]: true }, 0)
+    // Some of them take a desk, and he is still on his feet here.
+    if (isAtDesk) assert.ok(some <= never + 20, id)
+    else assert.ok(some > never + 10, `${id}: ${some}, ${never}`)
+  }
+  assert.ok(Math.abs(thinks({ 'silly/*': false }, 0) - never) <= 20)
 })

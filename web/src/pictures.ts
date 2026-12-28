@@ -1,11 +1,14 @@
 import type { Everyone, Look } from '../../types'
 import { ARRIVE } from '../../hooks/arrivals'
 import { IDLE } from '../../hooks/idles'
+import { STILL_PAGE } from '../../hooks/nap'
 import { miniLegs, ownHat, worn } from '../../hooks/minis'
 import { BLUE, body, CLAY, clicked, eyes, GOLD, GREEN, HEIGHT, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from '../../hooks/pixels'
 import type { Part } from '../../hooks/pixels'
 import type { Kind, Turn } from '../../hooks/repertoire'
 import { CHEER, COMPUTER, frame } from '../../hooks/scenes'
+import { SPENT } from '../../hooks/spent'
+import { SILLY } from '../../hooks/thoughts'
 import { dress, sew } from '../../hooks/wardrobe'
 
 /** The pictures in his menu, drawn with the same pieces as he is. */
@@ -77,6 +80,8 @@ export function photo({ him, minis }: Everyone, size: number): Picture {
 type Shelf = { kind: Kind<Turn & { lasts?: number }>; picture: (which: number) => Picture }
 const middleOf = ({ still, lasts = 0 }: Turn & { lasts?: number }) => still ?? lasts / 2
 const alone = [LEFT, 2, 46, 46] as const
+/** Seen from the front, with his work beside him left out, a desk takes no more room than he does. */
+const fromTheFront = COMPUTER.turns.findIndex(({ id }) => id === 'behind')
 const nobody = { helpers: [], room: 0 }
 /** What he does that can be ticked here. The desktop plugin has more, for things that the page doesn't tell. */
 export const shelves: readonly Shelf[] = [
@@ -95,11 +100,13 @@ export const shelves: readonly Shelf[] = [
     }),
   },
   {
-    kind: IDLE,
-    picture: which => ({
-      parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, { which, t: middleOf(IDLE.turns[which]) })),
-      view: [LEFT + 5, 16, 44, 32], scale: 2,
-    }),
+    kind: SILLY,
+    picture: which => {
+      const { isAtDesk } = SILLY.turns[which]
+      const parts = aside(() => frame(isAtDesk ? 'think' : 'ponder', middleOf(SILLY.turns[which]), fromTheFront, { act: 'code', t: 45 }, nobody, 0, undefined, false,
+        { silly: { which, t: middleOf(SILLY.turns[which]), into: 1 } }))
+      return { parts: parts.filter(([x]) => !isAtDesk || x < LEFT + 42), view: alone, scale: 2 }
+    },
   },
   {
     kind: CHEER,
@@ -107,6 +114,24 @@ export const shelves: readonly Shelf[] = [
       parts: aside(() => frame('done', middleOf(CHEER.turns[which]), 0, undefined, nobody, 0, undefined, false, { cheer: which })),
       view: alone, scale: 2,
     }),
+  },
+  {
+    kind: IDLE,
+    picture: which => ({
+      parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, { which, t: middleOf(IDLE.turns[which]) })),
+      view: [LEFT + 5, 16, 44, 32], scale: 2,
+    }),
+  },
+  {
+    kind: SPENT,
+    picture: which => {
+      const { id } = SPENT.turns[which]
+      // Without the clock of the desktop plugin: the page's label isn't read for when there is usage again.
+      return {
+        parts: aside(() => frame(id === 'slump' ? 'nap' : id === 'bar' ? 'bar' : 'spent', middleOf(SPENT.turns[which]), 2, { act: 'zeds', t: STILL_PAGE }, nobody, 0, undefined, false, { cap: 1, cocoa: 1 })),
+        view: [0, 0, 96, 48], scale: 4 / 3,
+      }
+    },
   },
 ]
 

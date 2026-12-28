@@ -1,10 +1,14 @@
-import type { Doing, OwnWork } from '../../types'
+import type { Doing, OwnWork, Spent } from '../../types'
 import { greet, press, step, typing } from '../../hooks/clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isAway, move, PAUSE_FOR, stillOf, tick, timeOf } from '../../hooks/motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isAway, move, PAUSE_FOR, stillOf, stillTimeOf, tick, timeOf } from '../../hooks/motion'
 import type { Live } from '../../hooks/motion'
-import { isTicked } from '../../hooks/repertoire'
+import { STILL_PAGE } from '../../hooks/nap'
+import { MOST_HELPERS } from '../../hooks/pixels'
+import { isTicked, pick } from '../../hooks/repertoire'
 import { COMPUTER, COMPUTERS, frame, HELPER_WIDTH, JUMP, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
 import type { Part } from '../../hooks/scenes'
+import { SPENT } from '../../hooks/spent'
+import { maybeSilly } from '../../hooks/thoughts'
 import { isResting, isSameCrew, nobody } from './activity'
 import type { Activity } from './activity'
 import type { Options as Picked } from './options'
@@ -53,6 +57,27 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   let born = 0
   let hadShell = false
   let isStale = false
+  /** What he does while there is no usage, and what he did the last time, so that they take turns. */
+  let spent: Spent | undefined
+  let lastSpent: string | undefined
+  let wasSpent = false
+  /** What he did last, and which silly thing he is to do in this think, if any and if it lasts. */
+  let last: Doing['act'] | undefined
+  let silly: number | undefined
+
+  /** Finds him something to do without usage, also when what he is at isn't ticked or possible any more. Answers whether that changed. */
+  const rest = (): boolean => {
+    const { chosen = {}, most = MOST_HELPERS } = picked?.() ?? {}
+    // He takes two minis to the bar, which need the room beside him.
+    const can = ({ id }: { id: string }) => id !== 'bar' || (most >= 2 && crew.agents === 0 && !crew.hasShell)
+    const turn = SPENT.turns.find(({ id }) => id === spent?.how)
+    if (spent && turn && can(turn) && isTicked(SPENT, turn, chosen)) return false
+    const how = pick(SPENT, chosen, lastSpent, can, random)?.id ?? 'slump'
+    if (spent?.how === how) return false
+    lastSpent = how
+    spent = { isAtDesk, from: 0, ...spent, how }
+    return true
+  }
 
   const act = (still: boolean): Doing['act'] => {
     switch (activity) {
@@ -76,7 +101,13 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     helpers = helpers.slice(Math.max(0, helpers.length - count))
     while (helpers.length < count) helpers.push(born++)
     hadShell ||= crew.hasShell
-    return { act: act(still), task, computer, helpers, born,
+    const now = act(still)
+    if (now !== last) {
+      last = now
+      silly = now === 'think' || now === 'ponder' ? maybeSilly(now, undefined, picked?.().chosen, random) : undefined
+    }
+    return { act: now, task, computer, helpers, born,
+      ...(silly !== undefined && { silly }), ...(spent && { spent }),
       ...(hadShell && { shell: crew.hasShell ? 'running' as const : crew.shellEnd ?? 'completed' as const }) }
   }
   /** Tells him what is new. The page can say how a command ended only after he took it to have simply finished. */
@@ -100,10 +131,16 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   /** The last picture, to tell who is where in it. */
   let drawn: readonly Part[] = []
   const scene = {
-    frame(nextActivity: Activity, frameIndex: number, nextReduced: boolean, nextCrew = nobody, nextRoom = 0): readonly Part[] {
+    frame(given: Activity, frameIndex: number, nextReduced: boolean, nextCrew = nobody, nextRoom = 0): readonly Part[] {
       room = nextRoom
       const isNews = !isSameCrew(crew, nextCrew)
       crew = nextCrew
+      // Once there is usage again he only wakes up. The answer before that is long over.
+      if (given === 'spent') wasSpent = true
+      else if (!isResting(given)) wasSpent = false
+      const nextActivity = wasSpent && (given === 'done' || given === 'stopped') ? 'idle' : given
+      if (nextActivity !== 'spent') spent = undefined
+      const isOther = nextActivity === 'spent' && rest()
       if (!live || activity !== nextActivity || reduced !== nextReduced) {
         // One computer for the whole response, and never the one he had last. But if he is still waiting at his desk
         // after being stopped, he stays there.
@@ -124,16 +161,16 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         }
         reduced = nextReduced
         previousFrame = 0
-      } else if (isNews || (isStale && reduced)) {
+      } else if (isNews || isOther || (isStale && reduced)) {
         if (reduced) live = start(true)
         else tell(live)
       }
       isStale = false
 
       if (reduced) {
-        const shown = live.shown && { act: live.shown.act, t: 18 }
+        const shown = live.shown && { act: live.shown.act, t: live.shown.act === 'zeds' ? STILL_PAGE : 18 }
         const helpers = live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: JUMP }) }))
-        return frame(live.scene, 18, live.computer, shown, { helpers, room, most: live.most }, 0, undefined, false, stillOf(live))
+        return frame(live.scene, stillTimeOf(live), live.computer, shown, { helpers, room, most: live.most }, 0, undefined, false, stillOf(live))
       }
 
       // Keep a long stall from running an unbounded batch of animation steps.
