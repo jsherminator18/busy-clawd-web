@@ -450,3 +450,91 @@ test('default build animates, respects reduced motion and cleans up', async t =>
   await canvasLocator.waitFor({ state: 'detached' })
   assert.deepEqual(errors, [])
 })
+
+test('a right-click on him opens his menu, and what is picked there is kept', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web.user.js')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(html => {
+    document.querySelector('main').style.marginTop = '400px'
+    document.querySelector('main').innerHTML = html
+    for (const type of ['contextmenu', 'keydown', 'click']) {
+      document.addEventListener(type, () => { document.body.dataset[type] = String(Number(document.body.dataset[type] ?? 0) + 1) })
+    }
+    document.querySelector('.ProseMirror').focus()
+  }, composer)
+  const canvas = page.locator('canvas[data-busy-clawd]')
+  const menu = page.locator('[data-busy-clawd-menu]')
+  await canvas.waitFor({ state: 'visible' })
+  const { x, y, width } = await canvas.boundingBox()
+  const heard = type => page.evaluate(name => document.body.dataset[name], type)
+  const pixels = () => canvas.evaluate(c => c.toDataURL())
+  const button = name => menu.getByRole('button', { name, exact: true })
+  const open = () => page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
+  // Beside him the browser's own menu opens.
+  await page.mouse.click(x + 5, y + 5, { button: 'right' })
+  assert.equal(await heard('contextmenu'), '1')
+  assert.equal(await menu.count(), 0)
+  await page.locator('.ProseMirror').focus()
+  await open()
+  await menu.waitFor()
+  assert.equal(await heard('contextmenu'), '1')
+  const bare = await pixels()
+  await button('Pirates').click()
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, bare)
+  assert.equal(await button('Pirates').getAttribute('aria-pressed'), 'true')
+  assert.ok(await button('Pirates').evaluate(b => b.getRootNode().activeElement === b))
+  const pirates = await pixels()
+  await button('☆ Save this look').click()
+  await button('Favourite 1').waitFor()
+  await button('Outfit').click()
+  for (const name of ['Hats', 'Clothes', 'Extras']) {
+    await button(name).click()
+    await button('Nothing').click()
+  }
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, bare)
+  await button('Animations').click()
+  await menu.getByRole('button', { name: /At the computer/ }).click()
+  await button('Laptop').click()
+  await menu.getByText('4 of 5').waitFor()
+  await button('Settings').click()
+  // At work he moves all the time, unless he is held still.
+  const moves = async () => {
+    const seen = new Set()
+    for (let i = 0; i < 8; i++) {
+      seen.add(await pixels())
+      await page.waitForTimeout(100)
+    }
+    return seen.size > 1
+  }
+  await label(page.locator('main button'), 'Stop response')
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, bare)
+  assert.equal(await moves(), false)
+  await button('Always').click()
+  await page.waitForTimeout(300)
+  assert.equal(await moves(), true)
+  await button('Follow the system').click()
+  await page.waitForTimeout(300)
+  assert.equal(await moves(), false)
+  await page.locator('main button').evaluate(b => b.removeAttribute('aria-label'))
+  // Escape closes it, and the page, where it would stop Claude, hears of neither that nor the clicks.
+  await page.keyboard.press('Escape')
+  await menu.waitFor({ state: 'detached' })
+  assert.equal(await heard('keydown'), undefined)
+  assert.equal(await heard('click'), undefined)
+  assert.ok(await page.locator('.ProseMirror').evaluate(e => e === document.activeElement))
+  const kept = JSON.parse(await page.evaluate(() => localStorage.getItem('busy-clawd-web')))
+  assert.deepEqual(kept.everyone.him, {})
+  assert.equal(kept.favourites.length, 1)
+  assert.deepEqual(kept.chosen, { 'computer/laptop': false })
+  await open()
+  await button('Teams').click()
+  await button('Favourite 1').click()
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, pirates)
+  await page.mouse.click(5, 5)
+  await menu.waitFor({ state: 'detached' })
+  await open()
+  await menu.waitFor()
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')))
+  await menu.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})

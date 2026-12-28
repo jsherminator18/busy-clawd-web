@@ -1,0 +1,111 @@
+import type { Look } from '../../types'
+import { ARRIVE } from '../../hooks/arrivals'
+import { IDLE } from '../../hooks/idles'
+import { miniLegs, ownHat, worn } from '../../hooks/minis'
+import { BLUE, body, CLAY, clicked, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from '../../hooks/pixels'
+import type { Part } from '../../hooks/pixels'
+import type { Kind, Turn } from '../../hooks/repertoire'
+import { CHEER, COMPUTER, frame } from '../../hooks/scenes'
+import { dress, sew } from '../../hooks/wardrobe'
+
+/** The pictures in his menu, drawn with the same pieces as he is. */
+export type Picture = { parts: readonly Part[]; view: readonly [x: number, y: number, w: number, h: number]; scale: number }
+
+/** He is drawn with these as well, and may be in the middle of something, such as smiling at whoever clicked him. */
+function aside(draw: () => void): readonly Part[] {
+  const [painting, greeting] = [{ ...paint }, { ...clicked }]
+  for (const key in clicked) delete clicked[key as keyof typeof clicked]
+  Object.assign(paint, {
+    parts: [], origin: 0, drop: 0, isBlinking: false, window: undefined, into: 1, lean: 0, shrug: 0, raised: [0, 0], dip: 0,
+    turned: 0, lid: undefined, fit: undefined, wider: 0,
+  })
+  draw()
+  const { parts } = paint
+  Object.assign(paint, painting)
+  Object.assign(clicked, greeting)
+  return parts
+}
+
+/** Someone just standing there with this on: him, or a mini from 1, which is shown at twice its size. */
+export function portrait(look: Look, who: number): Picture {
+  if (who === 0) {
+    const parts = aside(() => {
+      paint.origin = LEFT
+      dress(look)
+      legs(12, 44)
+      stub(8, 36)
+      stub(35, 36, true)
+      body(12, 28)
+      eyes(16, 32, 'open', 14)
+      sew()
+      dress()
+    })
+    // The middle of his feet is at 36.
+    return { parts, view: [36 - 22, 12, 44, 36], scale: 4 / 3 }
+  }
+  const parts = aside(() => {
+    const has = worn(look)
+    miniLegs(0)
+    for (const x of [0, 12]) {
+      r(x, 41, 2, 2, CLAY)
+      has?.arm(x, 41, x > 0)
+    }
+    r(1, 37, 12, 9, CLAY)
+    if (has) has.body(1, 37, 46)
+    else ownHat(1, 37, pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1))
+    has?.face(4, 39)
+    for (const x of miniEyes()) r(x, 39, 1, 2, INK)
+  })
+  return { parts, view: [7 - 11, 30, 22, 18], scale: 8 / 3 }
+}
+
+type Shelf = { kind: Kind<Turn & { lasts?: number }>; picture: (which: number) => Picture }
+const middleOf = ({ still, lasts = 0 }: Turn & { lasts?: number }) => still ?? lasts / 2
+const alone = [LEFT, 2, 46, 46] as const
+const nobody = { helpers: [], room: 0 }
+/** What he does that can be ticked here. The desktop plugin has more, for things that the page doesn't tell. */
+export const shelves: readonly Shelf[] = [
+  {
+    kind: ARRIVE,
+    picture: which => ({
+      parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, undefined, false, { arriving: { which, t: middleOf(ARRIVE.turns[which]) } })),
+      view: alone, scale: 4 / 3,
+    }),
+  },
+  {
+    kind: COMPUTER,
+    picture: which => ({
+      parts: aside(() => frame('code', 45, which, { act: 'code', t: 45 }, nobody, 0, undefined, false, { isResting: true })),
+      view: [LEFT, 0, 84, 48], scale: 1,
+    }),
+  },
+  {
+    kind: IDLE,
+    picture: which => ({
+      parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, { which, t: middleOf(IDLE.turns[which]) })),
+      view: alone, scale: 4 / 3,
+    }),
+  },
+  {
+    kind: CHEER,
+    picture: which => ({
+      parts: aside(() => frame('done', middleOf(CHEER.turns[which]), 0, undefined, nobody, 0, undefined, false, { cheer: which })),
+      view: alone, scale: 4 / 3,
+    }),
+  },
+]
+
+export function paintPicture(canvas: HTMLCanvasElement, { parts, view: [x, y, w, h], scale }: Picture) {
+  const by = scale * (canvas.ownerDocument.defaultView?.devicePixelRatio || 1)
+  canvas.width = Math.round(w * by)
+  canvas.height = Math.round(h * by)
+  Object.assign(canvas.style, { width: `${w * scale}px`, height: `${h * scale}px` })
+  const context = canvas.getContext('2d')
+  if (!context) return
+  for (const [left, top, width, height, color] of parts) {
+    // Rounding both ends leaves no gaps between pieces that touch.
+    const [from, high] = [Math.round((left - x) * by), Math.round((top - y) * by)]
+    context.fillStyle = color
+    context.fillRect(from, high, Math.round((left + width - x) * by) - from, Math.round((top + height - y) * by) - high)
+  }
+}

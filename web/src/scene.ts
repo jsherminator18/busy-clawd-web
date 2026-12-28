@@ -1,11 +1,13 @@
 import type { Doing, OwnWork } from '../../types'
 import { greet, press, step, typing } from '../../hooks/clicks'
-import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, move, PAUSE_FOR, stillOf, tick, timeOf } from '../../hooks/motion'
+import { begin, betweenOf, dropOf, FRAME_MS, FRAMES_PER_TICK, hear, idleOf, isAway, move, PAUSE_FOR, stillOf, tick, timeOf } from '../../hooks/motion'
 import type { Live } from '../../hooks/motion'
-import { COMPUTERS, frame, JUMP, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
+import { isTicked } from '../../hooks/repertoire'
+import { COMPUTER, COMPUTERS, frame, HELPER_WIDTH, JUMP, PER_COLUMN, PER_ROW } from '../../hooks/scenes'
 import type { Part } from '../../hooks/scenes'
 import { isResting, isSameCrew, nobody } from './activity'
 import type { Activity } from './activity'
+import type { Options as Picked } from './options'
 
 /** The work he does himself. It stays on his screen while he thinks about what is next. */
 const work: Partial<Record<Activity, OwnWork>> = {
@@ -24,13 +26,22 @@ type Options = {
   isWatched?: () => boolean
   /** Which of the ways to turn up he uses. Without one he is simply there. */
   arrives?: number
+  /** What they wear, how many minis there may be, and what is ticked of all he can do. */
+  picked?: () => Pick<Picked, 'everyone' | 'most' | 'chosen'>
 }
 
-export function createScene({ random = Math.random, isWatched = () => true, arrives }: Options = {}) {
+export function createScene({ random = Math.random, isWatched = () => true, arrives, picked }: Options = {}) {
   let live: Live | undefined
   let activity: Activity | undefined
   let reduced: boolean | undefined
-  let computer = Math.floor(random() * COMPUTERS)
+  /** Another computer than the last one, of those that are ticked, if there is another. */
+  const another = (last: number, from: number): number => {
+    const chosen = picked?.().chosen ?? {}
+    const others = Array.from({ length: COMPUTERS - from }, (_, i) => (last + from + i) % COMPUTERS)
+      .filter(which => isTicked(COMPUTER, COMPUTER.turns[which], chosen))
+    return others[Math.floor(random() * others.length)] ?? last
+  }
+  let computer = another(0, 0)
   let task: OwnWork | null = null
   let isAtDesk = false
   let isTyping = false
@@ -41,6 +52,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   let helpers: number[] = []
   let born = 0
   let hadShell = false
+  let isStale = false
 
   const act = (still: boolean): Doing['act'] => {
     switch (activity) {
@@ -75,13 +87,19 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
     if (now.shell === 'stopped') delete live.ended
     else live.ended.how = now.shell
   }
+  const start = (still: boolean, arrives?: number): Live => {
+    const { everyone, most, chosen } = picked?.() ?? {}
+    return begin(doing(still), everyone, arrives, most, chosen)
+  }
   const draw = (live: Live): readonly Part[] => {
     greet(live, false)
-    return frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: typing(live), room },
+    return frame(live.scene, timeOf(live), live.computer, live.shown, { helpers: typing(live), room, most: live.most },
       dropOf(live), idleOf(live), live.lids.shut > 0, betweenOf(live))
   }
 
-  return {
+  /** The last picture, to tell who is where in it. */
+  let drawn: readonly Part[] = []
+  const scene = {
     frame(nextActivity: Activity, frameIndex: number, nextReduced: boolean, nextCrew = nobody, nextRoom = 0): readonly Part[] {
       room = nextRoom
       const isNews = !isSameCrew(crew, nextCrew)
@@ -90,7 +108,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         // One computer for the whole response, and never the one he had last. But if he is still waiting at his desk
         // after being stopped, he stays there.
         if (isResting(activity) && !isResting(nextActivity) && live?.scene !== 'pause') {
-          computer = (computer + 1 + Math.floor(random() * (COMPUTERS - 1))) % COMPUTERS
+          computer = another(computer, 1)
           isAtDesk = false
         }
         activity = nextActivity
@@ -99,22 +117,23 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
         if (work[activity] || activity === 'team' || activity === 'waiting') isAtDesk = true
         else if (activity === 'spent') isAtDesk = false
         if (!live || reduced !== nextReduced || nextReduced) {
-          live = begin(doing(nextReduced), undefined, live || nextReduced ? undefined : arrives)
+          live = start(nextReduced, live || nextReduced ? undefined : arrives)
           tickPhase = 0
         } else {
           tell(live)
         }
         reduced = nextReduced
         previousFrame = 0
-      } else if (isNews) {
-        if (reduced) live = begin(doing(true))
+      } else if (isNews || (isStale && reduced)) {
+        if (reduced) live = start(true)
         else tell(live)
       }
+      isStale = false
 
       if (reduced) {
         const shown = live.shown && { act: live.shown.act, t: 18 }
         const helpers = live.helpers.map(helper => ({ ...helper, age: 60, isBlinking: false, ...(helper.leaving !== undefined && { leaving: JUMP }) }))
-        return frame(live.scene, 18, live.computer, shown, { helpers, room }, 0, undefined, false, stillOf(live))
+        return frame(live.scene, 18, live.computer, shown, { helpers, room, most: live.most }, 0, undefined, false, stillOf(live))
       }
 
       // Keep a long stall from running an unbounded batch of animation steps.
@@ -136,6 +155,22 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       return draw(live)
     },
 
+    /** Something else was picked. On the move he goes down to change, and held still he simply has it on. */
+    pick() {
+      if (!live || !picked) return
+      const { everyone, most, chosen } = picked()
+      Object.assign(live, { wants: everyone, most, chosen })
+      isStale = true
+    },
+
+    /** Who is painted at a place in his picture: him, a mini by its look from 1, or nobody. */
+    whoIsAt(x: number, y: number): number | undefined {
+      if (!live || !drawn.some(([left, top, w, h]) => x >= left && x < left + w && y >= top && y < top + h)) return undefined
+      const place = room - 1 - Math.floor(x / HELPER_WIDTH)
+      const mini = place < 0 || isAway(live) ? undefined : live.helpers.find(helper => helper.place === place)
+      return mini ? mini.look + 1 : 0
+    },
+
     /** A click at a place in his picture. He only answers if it is on something that is painted, and motion is welcome. */
     press(x: number, y: number) {
       const target = live
@@ -143,5 +178,9 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       const at = { x: x / PER_COLUMN, y: y / PER_ROW }
       press(target, room, { type: 'down', button: 'left', ...at, fine: at }, () => draw(target))
     },
+  }
+  return {
+    ...scene,
+    frame: (...now: Parameters<typeof scene.frame>): readonly Part[] => (drawn = scene.frame(...now)),
   }
 }

@@ -3,6 +3,8 @@ import { FRAME_MS } from '../../hooks/motion'
 import { createCrew, createTracker, isResting } from './activity'
 import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals } from './claude'
 import { createDebug } from './debug'
+import { createMenu } from './menu'
+import { createOptions } from './options'
 import { positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
@@ -30,6 +32,17 @@ function mount() {
   canvas.setAttribute('aria-hidden', 'true')
   canvas.hidden = true
   document.body.append(canvas)
+  const listeners = new AbortController()
+  const { signal } = listeners
+  const options = createOptions(() => {
+    scene.pick()
+    renderer?.refresh()
+    menu.draw()
+    schedule()
+  }, signal)
+  const menu = createMenu(options)
+  /** What had the focus before the last press, which takes it from the message box. */
+  let focused: Element | null = null
   let renderer: ReturnType<typeof createRenderer> = null
   let scene = createScene()
   let session = ''
@@ -48,7 +61,7 @@ function mount() {
   const resize = new ResizeObserver(schedule)
   const mutations = new MutationObserver(records => {
     if (!records.some(({ type, target }) => type === 'characterData' ? inStatusText(target)
-      : target !== canvas && !debug?.root.contains(target))) return
+      : target !== canvas && target !== menu.root && !debug?.root.contains(target))) return
     // Steps also come and go while the tab is in the background, where nothing is drawn.
     if (isSession()) debug?.collect()
     if (!readTimer && !document.hidden) {
@@ -85,8 +98,8 @@ function mount() {
     if (anchor && session !== location.pathname) {
       session = location.pathname
       openedAt = now
-      arrival = nextArrival(arrival)
-      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival })
+      arrival = nextArrival(arrival, options.now().chosen)
+      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked: options.now })
       renderer?.pause()
       renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()
@@ -96,10 +109,12 @@ function mount() {
     const room = anchor && positionCanvas(canvas, anchor)
     if (!anchor || room === null || !renderer) {
       canvas.hidden = true
+      menu.hide()
       pause()
       report(!inSession ? 'not in a session' : !anchor ? 'no unique composer' : renderer ? 'no room' : 'canvas unavailable')
       return
     }
+    if (menu.isOpen()) menu.place(canvas.getBoundingClientRect())
     const seen = readCrew()
     const read = readSignals(anchor)
     if (now - openedAt < opensWithin) {
@@ -114,7 +129,7 @@ function mount() {
     const { activity, delay } = tracker.update(signals, now)
     isBusy = !isResting(activity)
     report(activity + (crew.agents ? ` + ${crew.agents} agents` : '') + (crew.hasShell ? ' + background command' : crew.shellEnd ? ` + command ${crew.shellEnd}` : ''))
-    renderer.show(activity, motion.matches, crew, room)
+    renderer.show(activity, motion.matches && options.now().movement !== 'always', crew, room)
     clearTimeout(timer)
     const next = Math.min(delay ?? Infinity, crewDelay ?? Infinity)
     if (next < Infinity) timer = window.setTimeout(schedule, next)
@@ -129,8 +144,6 @@ function mount() {
     childList: true, subtree: true, characterData: true,
     attributeFilter: observedAttributes,
   })
-  const listeners = new AbortController()
-  const { signal } = listeners
   for (const event of ['transitionend', 'animationend', 'scroll']) {
     document.addEventListener(event, schedule, { capture: true, signal })
   }
@@ -142,10 +155,21 @@ function mount() {
   }, { capture: true, signal })
   // He only watches for clicks. They still go to whatever is behind him.
   document.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || canvas.hidden) return
+    focused = document.activeElement
+    if (event.button !== 0 || canvas.hidden || event.target === menu.root) return
     const { left, top } = canvas.getBoundingClientRect()
     scene.press(event.clientX - left, event.clientY - top)
   }, { capture: true, passive: true, signal })
+  // Only on what is painted of him. Everywhere else, and with Shift, the browser's own menu opens as always.
+  document.addEventListener('contextmenu', event => {
+    if (event.shiftKey || canvas.hidden || event.target === menu.root) return
+    const him = canvas.getBoundingClientRect()
+    const who = scene.whoIsAt(event.clientX - him.left, event.clientY - him.top)
+    if (who === undefined) return
+    event.preventDefault()
+    event.stopPropagation()
+    menu.show(him, who, anchor, focused)
+  }, { capture: true, signal })
   motion.addEventListener('change', schedule, { signal })
   window.addEventListener('resize', schedule, { signal })
   window.addEventListener('popstate', resetTurn, { signal })
@@ -158,6 +182,7 @@ function mount() {
     mutations.disconnect()
     resize.disconnect()
     debug?.root.remove()
+    menu.hide(false)
     canvas.remove()
   }, { signal })
   schedule()

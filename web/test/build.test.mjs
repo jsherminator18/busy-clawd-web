@@ -21,7 +21,12 @@ for (const file of ['busy-clawd-web.user.js', 'busy-clawd-web-debug.user.js']) {
       ['sandbox', 'DOM'], ['inject-into', 'content'],
       ...(latest && !file.includes('debug') ? [['updateURL', latest], ['downloadURL', latest]] : []),
     ])
-    assert.doesNotMatch(bundle, /claude-code|unsafeWindow|\beval\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|localStorage|document\.cookie/)
+    assert.doesNotMatch(bundle, /claude-code|unsafeWindow|\beval\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|document\.cookie/)
+    // What is picked in his menu is all that is kept, in one place.
+    const uses = [...bundle.matchAll(/localStorage\.(\w+)\((\w+)/g)]
+    assert.deepEqual(uses.map(([, use]) => use), ['getItem', 'setItem'])
+    for (const [, , key] of uses) assert.ok(bundle.includes(`var ${key} = "busy-clawd-web";`))
+    assert.equal(bundle.match(/localStorage/g).length, uses.length)
     // Only the diagnostic build keeps a list of labels and page parts, in this tab.
     assert.equal(/sessionStorage|Phrases|Page parts/.test(bundle), file.includes('debug'))
     assert.doesNotMatch(bundle, /sourceMappingURL|new Function\(/)

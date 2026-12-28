@@ -94,13 +94,24 @@ In some browsers, just opening the link brings up the install page too.
 
 - **Only in Claude Code sessions.** He stays hidden in regular Claude.ai chats, and on the page for starting a new session, which already has a Claude of its own. The script still loads there, because moving between pages doesn't reload them.
 - **He hides** when there is no room above the message box, or when he can't tell which box is the right one.
-- **He never gets in the way:** clicks on him still reach whatever is behind him.
+- **He never gets in the way:** clicks on him still reach whatever is behind him. Only a right-click is his, for his menu.
 
-**Only in the [desktop plugin](docs/desktop-plugin.md):** the wardrobe and its schedule, messages between agents and sessions, the scenes for an agent that fails and a lost connection, the silly things he does in a long think, and falling asleep on his keyboard when usage runs out.
+**Dress him up**
+
+Right-click Clawd or one of his minis to open his menu:
+
+- **Teams** dresses all six at once, as pirates, wizards, a film crew, and more. You can also save your own looks as favourites.
+- **Outfit** has hats, clothes, and extras for Clawd and for each mini.
+- **Animations** lets you choose how he turns up, which computers he uses, what he does while he waits, and whether he celebrates.
+- **Settings** has how many minis may stand beside him, and whether he moves even if animations are turned off on your computer.
+
+To get your browser's own menu instead, hold Shift while you right-click.
+
+**Only in the [desktop plugin](docs/desktop-plugin.md):** the schedule for outfits, messages between agents and sessions, the scenes for an agent that fails and a lost connection, the silly things he does in a long think, and falling asleep on his keyboard when usage runs out.
 
 ## Privacy
 
-He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests, stores nothing, and asks for no special userscript permissions.
+He doesn't read your messages, Claude's replies, or the contents of commands and files. He makes no network requests and asks for no special userscript permissions. The only thing he stores is what you pick in his menu, which stays in your browser's storage for claude.ai.
 
 To pick a scene, he looks at:
 
@@ -109,7 +120,8 @@ To pick a scene, he looks at:
 - the words beside the timer, such as "1.5K tokens", "Thinking", and "2 subagents working"
 - whether Claude is waiting for your answer, how a response ended, and how a background command ended
 - the percentage on the usage button
-- clicks on himself and on the stop button, and the Escape key
+- clicks and right-clicks on himself, clicks on the stop button, and the Escape key
+- the page's background color, so that his menu matches it
 
 ## Development
 

@@ -8,12 +8,13 @@ const result = await build({
     contents: `export { createScene } from './scene'
       export { frame } from '../../hooks/scenes'
       export { ARRIVALS } from '../../hooks/arrivals'
-      export { IDLES } from '../../hooks/idles'`,
+      export { IDLES } from '../../hooks/idles'
+      export { COMPUTER } from '../../hooks/scenes'`,
     resolveDir: 'web/src', loader: 'ts',
   },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
 })
-const { createScene: create, frame, ARRIVALS, IDLES } =
+const { createScene: create, frame, ARRIVALS, IDLES, COMPUTER } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 // Always the same computers, so that only the activity makes a difference.
 const createScene = options => create({ random: () => 0, ...options })
@@ -255,4 +256,61 @@ test('sits at his desk for as long as Claude waits for an answer, and goes on at
   assert.equal(desk(play(scene, 'command', 90)), before)
   // He also sits down for it if he was still on his feet.
   assert.notEqual(desk(play(createScene(), 'waiting', 90)), '[]')
+})
+
+const bare = { him: {}, minis: [{}, {}, {}, {}, {}] }
+const pirate = { him: { hat: 'pirate' }, minis: [{ hat: 'sailor' }, {}, {}, {}, {}] }
+/** Has things picked while he is about. */
+function picking(options = {}) {
+  let now = { everyone: bare, most: 5, chosen: {} }
+  const scene = createScene({ ...options, picked: () => now })
+  return { scene, pick: some => { now = { ...now, ...some }; scene.pick() } }
+}
+
+test('puts on what is picked, on the move and held still', () => {
+  const dressed = JSON.stringify(createScene({ picked: () => ({ everyone: pirate, most: 5, chosen: {} }) }).frame('idle', 0, true))
+  const { scene, pick } = picking()
+  assert.equal(still('idle', scene), still('idle'))
+  pick({ everyone: pirate })
+  assert.equal(still('idle', scene), dressed)
+  assert.notEqual(dressed, still('idle'))
+
+  const moving = picking()
+  let at = 0
+  const run = frames => { let parts; for (let i = 0; i < frames; i++) parts = moving.scene.frame('idle', at++, false); return new Set(parts.map(part => part[4])) }
+  const before = run(40)
+  moving.pick({ everyone: pirate })
+  assert.ok([...run(60)].some(color => !before.has(color)))
+})
+
+test('uses only the computers that are ticked', () => {
+  const ids = COMPUTER.turns.map(({ id }) => id)
+  const only = ids.at(-1)
+  const { scene, pick } = picking({ random: Math.random })
+  scene.frame('idle', 0, true)
+  pick({ chosen: { 'computer/*': false, [`computer/${only}`]: true } })
+  const seen = new Set()
+  for (let i = 0; i < 12; i++) {
+    seen.add(still('code', scene))
+    scene.frame('done', 0, true)
+  }
+  assert.equal(seen.size, 1)
+  assert.equal([...seen][0], JSON.stringify(frame('code', 18, ids.length - 1, { act: 'code', t: 18 }, { helpers: [], room: 0, most: 5 }, 0, undefined, false, { isResting: true })))
+})
+
+test('knows who is clicked, and shows no more minis than were picked', () => {
+  const { scene, pick } = picking()
+  const show = () => scene.frame('team', 0, true, { agents: 2, hasShell: false }, 5)
+  const seats = () => {
+    const found = new Set()
+    for (let x = 0; x < 286; x++) for (let y = 0; y < 48; y++) found.add(scene.whoIsAt(x, y))
+    return found
+  }
+  assert.equal(scene.whoIsAt(30, 40), undefined)
+  show()
+  assert.equal(scene.whoIsAt(0, 0), undefined)
+  assert.deepEqual([...seats()].filter(who => who !== undefined).sort(), [0, 1, 2])
+  pick({ most: 0 })
+  show()
+  assert.deepEqual([...seats()].filter(who => who !== undefined), [0])
 })

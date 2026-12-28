@@ -85,5 +85,8 @@ export function createRenderer(
     }
   }
 
-  return { show, pause }
+  /** Has him drawn again although he is doing the same, for when something else was picked. */
+  const refresh = () => { drawnFrame = -1 }
+
+  return { show, pause, refresh }
 }
