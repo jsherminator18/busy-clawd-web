@@ -50,6 +50,8 @@ const nearEnd = 200
 
 // Says that Claude is responding, and then how that ended. It stays when the transcript is scrolled.
 const announcer = '[data-testid="response-status-announcer"]'
+/** The heading of the card above the message box that says what went wrong. It goes with the next message, or once it is dismissed. */
+const errorHeadline = '[data-error-card-headline]'
 const usageButton = 'button[aria-label^="Usage" i]'
 
 // How far from a bare input its stop button can be, in pixels.
@@ -140,8 +142,14 @@ export const readUsage = (): string | undefined =>
 /** Whether that window is full. */
 const isSpent = (): boolean => /\b100%/.test(readUsage() ?? '')
 
+/** Whether the page says that it lost the connection. */
+function isOffline(): boolean {
+  const headline = document.querySelector(errorHeadline)
+  return !!headline && !headline.closest(excludedContainer) && /^connection lost\b/i.test(headline.textContent?.trim() ?? '')
+}
+
 /** Whether a text change is in a line he reads. Its words can change without any element or attribute changing. */
-export const inStatusText = (node: Node): boolean => !!node.parentElement?.closest(`${workingLine}, ${announcer}`)
+export const inStatusText = (node: Node): boolean => !!node.parentElement?.closest(`${workingLine}, ${announcer}, ${errorHeadline}`)
 
 const readSlots = (): string[] =>
   Array.from(document.querySelectorAll(workingSlot), slot => slot.textContent?.trim() ?? '')
@@ -239,7 +247,7 @@ export function readSignals(anchor: HTMLElement): Signals {
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
   if (!controls.length && !(codeComposer &&
       (document.querySelector(workingLine + '[data-turn-working="true"]') || (isResponding() && isScrolledAway())))) {
-    return { generating: false, spent, ending: readEnding() }
+    return { generating: false, spent, ending: readEnding(), ...(isOffline() && { offline: true }) }
   }
   const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)
   return step ? { generating: true, step } : { generating: true }

@@ -649,3 +649,40 @@ test('what is scheduled is put on and taken off on time', async t => {
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, bare)
   assert.deepEqual(errors, [])
 })
+
+test('he keeps trying while the page says the connection is lost', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web-debug.user.js')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(html => {
+    document.querySelector('main').style.marginTop = '200px'
+    document.querySelector('main').innerHTML = '<div id="cards"></div>' + html
+  }, composer)
+  const check = state => page.locator('[data-busy-clawd-status]').filter({ hasText: 'Busy Clawd · ' + state }).waitFor()
+  const pixels = () => page.locator('canvas[data-busy-clawd]').evaluate(c => c.toDataURL())
+  // The card as it was on Claude.ai in December 2026, without its icons and styles.
+  const card = headline => page.evaluate(text => {
+    document.querySelector('#cards').innerHTML = text && `<div class="epitaxy-card-outline-layer">
+      <span role="alert" aria-live="assertive">${text} Check your internet connection, VPN, or proxy, then send a message to try again.</span>
+      <div><span data-error-card-headline="">${text}</span><button type="button" aria-label="Dismiss"></button></div>
+      <div><span data-error-card-said="">Check your internet connection, VPN, or proxy, then send a message to try again.</span></div></div>`
+  }, headline)
+  await check('idle')
+  const idle = await pixels()
+  await card('Connection lost')
+  await check('offline')
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, idle)
+  await card('')
+  await check('idle')
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, idle)
+  // Something else that went wrong is not about the connection.
+  await card('Something went wrong')
+  await page.waitForTimeout(300)
+  await check('idle')
+  // The same card can also say something new.
+  await page.locator('[data-error-card-headline]').evaluate(e => { e.firstChild.data = 'Connection lost' })
+  await check('offline')
+  // Once Claude answers, a card that is still there doesn't matter.
+  await label(page.locator('main fieldset button'), 'Stop response')
+  await check('working')
+  assert.deepEqual(errors, [])
+})

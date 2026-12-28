@@ -35,6 +35,9 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 <td align="center"><img src="docs/done.gif" alt="Clawd leaves his desk, hops twice with a few sparks, and smiles"><br><b>Finished</b><br>Two small hops</td>
 <td align="center"><img src="docs/nightcap.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa, or asleep on his keyboard</td>
 </tr>
+<tr>
+<td align="center" colspan="3"><img src="docs/offline.gif" alt="A signal on the screen never gets through" width="33%"><br><b>Connection lost</b><br>He keeps trying to get through</td>
+</tr>
 </table>
 
 </details>
@@ -109,7 +112,7 @@ Right-click Clawd or one of his minis to open his menu:
 
 To get your browser's own menu instead, hold Shift while you right-click.
 
-**Only in the [desktop plugin](docs/desktop-plugin.md):** messages between agents and sessions, and the scenes for an agent that fails and a lost connection.
+**Only in the [desktop plugin](docs/desktop-plugin.md):** messages between agents and sessions, and the scene for an agent that fails.
 
 ## Privacy
 
@@ -121,6 +124,7 @@ To pick a scene, he looks at:
 - the short labels of the steps that are running, such as "Running a command", which Claude may have worded
 - the words beside the timer, such as "1.5K tokens", "Thinking", and "2 subagents working"
 - whether Claude is waiting for your answer, how a response ended, and how a background command ended
+- whether the page says the connection is lost
 - the percentage on the usage button, and when it says your usage resets
 - clicks and right-clicks on himself, clicks on the stop button, and the Escape key
 - the page's background color, so that his menu matches it

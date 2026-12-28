@@ -10,12 +10,13 @@ const result = await build({
       export { ARRIVALS } from '../../hooks/arrivals'
       export { IDLES } from '../../hooks/idles'
       export { COMPUTER } from '../../hooks/scenes'
+      export { BLUE, RED } from '../../hooks/pixels'
       export { SILLIES } from '../../hooks/thoughts'`,
     resolveDir: 'web/src', loader: 'ts',
   },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false, metafile: true,
 })
-const { createScene: create, frame, ARRIVALS, IDLES, COMPUTER, SILLIES } =
+const { createScene: create, frame, ARRIVALS, IDLES, COMPUTER, SILLIES, BLUE, RED } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 // Always the same computers, so that only the activity makes a difference.
 const createScene = options => create({ random: () => 0, ...options })
@@ -37,7 +38,7 @@ test('uses the original scenes and motion modules without the desktop client', (
 test('original scenes produce drawable rectangles across consecutive turns', () => {
   const scene = createScene({ arrives: 0 })
   for (const activity of ['idle', 'working', 'done', 'idle', 'working', 'stopped', 'working',
-    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'waiting', 'stopped', 'thinking', 'done', 'spent']) {
+    'thinking', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'waiting', 'stopped', 'thinking', 'done', 'spent', 'offline']) {
     const frames = new Set()
     play(scene, activity, 180, parts => {
       for (const [x, y, w, h, color] of parts) {
@@ -63,7 +64,7 @@ test('reduced motion has stable poses with distinct idle and busy frames', () =>
 })
 
 test('every kind of step has its own pose', () => {
-  const poses = ['working', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'idle', 'spent'].map(activity => still(activity))
+  const poses = ['working', 'command', 'code', 'read', 'web', 'message', 'team', 'compact', 'idle', 'spent', 'offline'].map(activity => still(activity))
   assert.equal(new Set(poses).size, poses.length)
 })
 
@@ -422,4 +423,31 @@ test('has a clock that says when there is usage again, and wakes him', t => {
     assert.equal(moving.whoIsAt(70, 42), undefined)
     assert.equal(moving.whoIsAt(30, 40), 0)
   }
+})
+
+test('keeps trying while the connection is lost, sees it get through, and otherwise just gets up', t => {
+  t.mock.method(Math, 'random', () => 0.5)
+  const run = ending => {
+    const scene = createScene()
+    let at = 0
+    const watch = (activity, frames) => {
+      const seen = new Set()
+      for (const end = at + frames; at < end; at++) seen.add(JSON.stringify(scene.frame(activity, at, false)))
+      return seen
+    }
+    watch('command', 200)
+    const trying = watch('offline', 900)
+    assert.ok(trying.size > 20)
+    return { trying, after: watch(ending, 200) }
+  }
+  const [thinks, rests, idles] = [run('thinking'), run('stopped'), run('idle')]
+  // The signal is on his screen without the red cross beside it only once it gets through.
+  const isThrough = picture => {
+    const colors = JSON.parse(picture).map(part => part[4])
+    return colors.includes(BLUE) && !colors.includes(RED)
+  }
+  assert.ok(![...thinks.trying, ...rests.after].some(isThrough))
+  assert.ok([...thinks.after].some(isThrough))
+  // How the response ended before that is long over.
+  assert.deepEqual([...rests.after], [...idles.after])
 })

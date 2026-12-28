@@ -62,7 +62,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
   /** What he does while there is no usage, and what he did the last time, so that they take turns. */
   let spent: Spent | undefined
   let lastSpent: string | undefined
-  let wasSpent = false
+  let wasCutOff = false
   /** What he did last, and which silly thing he is to do in this think, if any and if it lasts. */
   let last: Doing['act'] | undefined
   let silly: number | undefined
@@ -87,6 +87,7 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       case undefined:
       case 'idle': return 'idle'
       case 'spent': return 'spent'
+      case 'offline': return 'stuck'
       case 'compact': return 'compact'
       case 'waiting': return 'pause'
       // Without motion there are no hops, and nothing to say when he may leave his desk.
@@ -138,23 +139,23 @@ export function createScene({ random = Math.random, isWatched = () => true, arri
       room = nextRoom
       const isNews = !isSameCrew(crew, nextCrew)
       crew = nextCrew
-      // Once there is usage again he only wakes up. The answer before that is long over.
-      if (given === 'spent') wasSpent = true
-      else if (!isResting(given)) wasSpent = false
-      const nextActivity = wasSpent && (given === 'done' || given === 'stopped') ? 'idle' : given
+      // Once there is usage or a connection again he only gets up. The answer before that is long over.
+      if (given === 'spent' || given === 'offline') wasCutOff = true
+      else if (!isResting(given)) wasCutOff = false
+      const nextActivity = wasCutOff && (given === 'done' || given === 'stopped') ? 'idle' : given
       if (nextActivity !== 'spent') spent = undefined
       const isOther = nextActivity === 'spent' && rest()
       if (!live || activity !== nextActivity || reduced !== nextReduced) {
         // One computer for the whole response, and never the one he had last. But if he is still waiting at his desk
-        // after being stopped, he stays there.
-        if (isResting(activity) && !isResting(nextActivity) && live?.scene !== 'pause') {
+        // after being stopped, or was trying to get through, he stays there.
+        if (isResting(activity) && activity !== 'offline' && (!isResting(nextActivity) || nextActivity === 'offline') && live?.scene !== 'pause') {
           computer = another(computer, 1)
           isAtDesk = false
         }
         activity = nextActivity
         isTyping = false
         task = work[activity] ?? task
-        if (work[activity] || activity === 'team' || activity === 'waiting') isAtDesk = true
+        if (work[activity] || activity === 'team' || activity === 'waiting' || activity === 'offline') isAtDesk = true
         else if (activity === 'spent') isAtDesk = false
         if (!live || reduced !== nextReduced || nextReduced) {
           live = start(nextReduced, live || nextReduced ? undefined : arrives)

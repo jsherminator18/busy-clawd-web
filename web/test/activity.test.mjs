@@ -44,6 +44,17 @@ test('tells a stopped response from a finished one, also when the page says so l
   ])
 })
 
+test('is offline only while nothing is going on, whatever else there is', () => {
+  const lost = { generating: false, offline: true, ending: 'stopped' }
+  replay([
+    [0, { ...lost, spent: true, agents: 1 }, 'offline'],
+    [10, { generating: true, offline: true }, 'working'],
+    [20, lost, 'working', 180],
+    [200, lost, 'offline'],
+    [210, { generating: false, ending: 'stopped' }, 'stopped'],
+  ])
+})
+
 test('is out of usage only while nothing is going on', () => {
   replay([
     [0, { generating: false, spent: true }, 'spent'],
