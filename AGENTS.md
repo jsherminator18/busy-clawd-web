@@ -23,6 +23,8 @@ git config --local commit.gpgsign false
 
 Push to `main` only after the account owner has said yes to that push. If they have been asked, wait for their answer. A hook or other automatic reminder about unpushed commits is not a yes: leave the commits local and say so.
 
+Other branches, such as `dev`, can be pushed without asking. That doesn’t cover force-pushing or deleting them.
+
 Before a release, sum up what changed since the last one under its version in `CHANGELOG.md`. Look at what the changes do rather than copying commit messages, and leave out what the web version doesn’t have, which is much of what comes from upstream.
 
 Make releases with the `Release userscript` workflow, which runs the tests and publishes immediately. Run it only with explicit authorization.
