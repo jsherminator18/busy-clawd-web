@@ -614,3 +614,38 @@ test('a clock says when there is usage again if that is picked, and it is over o
   assert.ok(await page.evaluate(() => performance.now()) > 14_900)
   assert.deepEqual(errors, [])
 })
+
+test('what is scheduled is put on and taken off on time', async t => {
+  // Four seconds before eight in the evening, when they are first scheduled to have a sleepover.
+  const { page, errors } = await fixture(t, 'busy-clawd-web.user.js', 6, 20 * 3600 - 4)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(html => {
+    document.querySelector('main').style.marginTop = '400px'
+    document.querySelector('main').innerHTML = html
+  }, composer)
+  const canvas = page.locator('canvas[data-busy-clawd]')
+  await canvas.waitFor({ state: 'visible' })
+  const { x, y, width } = await canvas.boundingBox()
+  const bare = await canvas.evaluate(c => c.toDataURL())
+  await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
+  const menu = page.locator('[data-busy-clawd-menu]')
+  const button = name => menu.getByRole('button', { name, exact: true })
+  const focused = name => button(name).evaluate(b => b.getRootNode().activeElement === b)
+  await button('Schedule').click()
+  await menu.getByRole('button', { name: /^Sleepover/ }).click()
+  assert.ok(await focused('+ Add'))
+  await menu.getByText(/^Next: Sleepover at (20:00|8:00 PM)$/).waitFor()
+  assert.equal(await canvas.evaluate(c => c.toDataURL()), bare)
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, bare, { timeout: 8000 })
+  await button('Skip for today').click()
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, bare)
+  assert.ok(await focused('Undo'))
+  await button('Undo').click()
+  const toggle = menu.getByRole('switch', { name: /^Sleepover, Every day/ })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'true')
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, bare)
+  await toggle.click()
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, bare)
+  assert.deepEqual(errors, [])
+})

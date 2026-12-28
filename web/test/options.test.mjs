@@ -3,10 +3,10 @@ import test from 'node:test'
 import { build } from 'esbuild'
 
 const result = await build({
-  stdin: { contents: `export * from './options'; export { shelves, portrait, photo } from './pictures'; export { WARDROBE } from '../../hooks/wardrobe'; export { paint } from '../../hooks/pixels'`, resolveDir: 'web/src', loader: 'ts' },
+  stdin: { contents: `export * from './options'; export { shelves, portrait, photo } from './pictures'; export { WARDROBE } from '../../hooks/wardrobe'; export { paint } from '../../hooks/pixels'; export { createPlanner } from './planner'`, resolveDir: 'web/src', loader: 'ts' },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false,
 })
-const { keptFrom, createOptions, shelves, portrait, photo, WARDROBE, paint } =
+const { keptFrom, createOptions, shelves, portrait, photo, WARDROBE, paint, createPlanner } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 const plain = keptFrom(null)
 const bare = { him: {}, minis: [{}, {}, {}, {}, {}] }
@@ -18,12 +18,13 @@ function open(t, changed = () => {}) {
 }
 
 test('takes only what there is to pick from whatever was kept', () => {
-  assert.deepEqual(plain, { favourites: [], most: 5, movement: 'system', hasClock: false, chosen: {} })
-  for (const kept of [undefined, 3, 'x', [], { everyone: 4, favourites: {}, most: 'all', movement: true, hasClock: 'on', chosen: [1] }]) {
+  assert.deepEqual(plain, { favourites: [], most: 5, movement: 'system', hasClock: false, chosen: {}, schedule: { entries: [], skipped: [] } })
+  for (const kept of [undefined, 3, 'x', [], { everyone: 4, favourites: {}, most: 'all', movement: true, hasClock: 'on', chosen: [1], schedule: { entries: [{ id: 'x' }, 3], byHand: 1 } }]) {
     assert.deepEqual(keptFrom(kept), plain)
   }
   assert.deepEqual(keptFrom({ everyone: { him: { hat: '__proto__', clothes: 7 } } }), { ...plain, everyone: bare })
-  const picked = { everyone: { him: { hat: 'santa' }, minis: [{}, { clothes: 'suit' }, {}, {}, {}] }, favourites: [], most: 0, movement: 'always', hasClock: true, chosen: { 'idle/*': false } }
+  const picked = { everyone: { him: { hat: 'santa' }, minis: [{}, { clothes: 'suit' }, {}, {}, {}] }, favourites: [], most: 0, movement: 'always', hasClock: true, chosen: { 'idle/*': false },
+    schedule: { entries: [{ id: 'a', isOn: true, everyone: bare, from: 36, to: 44, days: [1, 2] }], skipped: [{ id: 'a', day: 20000 }] } }
   assert.deepEqual(keptFrom(JSON.parse(JSON.stringify(picked))), picked)
 })
 
@@ -121,4 +122,110 @@ test('shivers only in winter, unless there is nothing else he may do', t => {
   assert.deepEqual(store.now().inSeason, only)
   store.change({ chosen: { ...only, 'idle/yawn': true } })
   assert.equal(shivers(), false)
+})
+
+/** A store that starts at this moment, and what the Schedule tab has for it. */
+function scheduling(t, now) {
+  const kept = new Map()
+  globalThis.window = new EventTarget()
+  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now })
+  const heard = { changes: 0 }
+  const store = open(t, () => heard.changes++)
+  const planner = createPlanner(store, () => 'Something')
+  const tab = () => planner.now(store.now())
+  const press = (all, name) => all.find(one => one.label === name || one.name === name).press()
+  const goTo = date => { t.mock.timers.setTime(date.getTime()); t.mock.timers.tick(0) }
+  return { kept, heard, store, tab, press, goTo, hat: () => store.now().everyone.him.hat }
+}
+
+test('dresses them by the clock, and has them change back on time', t => {
+  const { kept, heard, store, tab, press, hat } = scheduling(t, new Date(2026, 5, 10, 19, 59))
+  store.wear(() => ({ ...bare, him: { hat: 'pirate' } }))
+  press(tab().offers, 'Sleepover')
+  assert.equal(hat(), 'pirate')
+  assert.equal(tab().next, 'Next: Sleepover at 20:00')
+  assert.equal(tab().rows[0].when, 'Every day, 20:00 to 06:00')
+  heard.changes = 0
+  t.mock.timers.tick(60_000)
+  assert.equal(heard.changes, 1)
+  assert.equal(hat(), 'nightcap')
+  assert.equal(tab().lines[0].text, 'Sleepover until 06:00')
+  // Another tab, or the page once it is reloaded, has the same.
+  assert.equal(open(t).now().everyone.him.hat, 'nightcap')
+  assert.equal(JSON.parse(kept.get('busy-clawd-web')).everyone.him.hat, 'pirate')
+  // Nothing is drawn again while nothing changes.
+  heard.changes = 0
+  for (let i = 0; i < 180; i++) t.mock.timers.tick(60_000)
+  assert.equal(heard.changes, 0)
+  for (let i = 0; i < 7 * 60; i++) t.mock.timers.tick(60_000)
+  assert.equal(hat(), 'pirate')
+})
+
+test('can leave out what is scheduled for today, or be dressed by hand over it', t => {
+  const { store, tab, press, goTo, hat } = scheduling(t, new Date(2026, 5, 10, 21))
+  press(tab().offers, 'Sleepover')
+  assert.equal(tab().lines[0].act.press().startsWith('plan-unskip-'), true)
+  assert.equal(hat(), undefined)
+  assert.equal(tab().lines[0].text, 'Sleepover skipped for today')
+  tab().lines[0].act.press()
+  assert.equal(hat(), 'nightcap')
+  // A single thing over it goes again with it.
+  store.wear(now => ({ ...now, him: { ...now.him, hat: 'wizard' } }), true)
+  assert.equal(hat(), 'wizard')
+  assert.equal(tab().lines[0].text, 'Dressed by hand until 06:00')
+  goTo(new Date(2026, 5, 11, 12))
+  assert.equal(hat(), undefined)
+  assert.equal(store.now().isUnpicked, true)
+  goTo(new Date(2026, 5, 11, 21))
+  assert.equal(hat(), 'nightcap')
+  // Everything at once is what was picked from then on.
+  store.wear(() => ({ ...bare, him: { hat: 'crown' } }))
+  assert.equal(hat(), 'crown')
+  tab().lines[0].act.press()
+  assert.equal(hat(), 'nightcap')
+  goTo(new Date(2026, 5, 12, 12))
+  assert.equal(hat(), 'crown')
+})
+
+test('adds, changes, switches, and removes what is scheduled', t => {
+  const { store, tab, press, goTo, hat } = scheduling(t, new Date(2026, 5, 10, 21))
+  tab().add.press()
+  press(tab().looks.cards, 'Pirates')
+  press(tab().form.which, 'Weekdays')
+  press(tab().form.parts, 'Morning')
+  tab().form.hours[0].dials[0].more.press()
+  assert.equal(tab().form.when, 'Weekdays, 06:30 to 12:00')
+  tab().form.save.press()
+  assert.equal(tab().form, undefined)
+  assert.equal(tab().next, 'Next: Pirates at 06:30')
+  // Dates go before times of day.
+  tab().add.press()
+  press(tab().looks.cards, 'New Year')
+  assert.equal(tab().form.when, '31 December to 1 January')
+  press(tab().form.which, 'Every day')
+  press(tab().form.which, 'Dates')
+  tab().form.save.press()
+  goTo(new Date(2026, 11, 31, 8))
+  assert.equal(tab().lines[0].text, 'New Year until the end of tomorrow')
+  assert.match(tab().overlap.text, /^Pirates is on now too, but dates go before times of day/)
+  tab().rows[0].flip.press()
+  assert.equal(tab().rows[0].isOn, false)
+  assert.equal(hat(), 'pirate')
+  tab().rows[1].change.press()
+  press(tab().form.which, 'Some days')
+  press(tab().form.weekdays, 'Thursday')
+  tab().form.save.press()
+  // The last of December is a Thursday.
+  assert.equal(tab().rows[1].when, 'Mon, Tue, Wed, Fri, 06:30 to 12:00')
+  assert.notEqual(hat(), 'pirate')
+  for (const _ of [1, 2]) tab().rows[0].remove.press()
+  assert.deepEqual(store.now().schedule.entries, [])
+  assert.equal(tab().offers.length, 2)
+  for (let i = 0; i < 12; i++) {
+    tab().add.press()
+    press(tab().looks.cards, 'Pirates')
+    tab().form.save.press()
+  }
+  assert.equal(tab().add, undefined)
 })

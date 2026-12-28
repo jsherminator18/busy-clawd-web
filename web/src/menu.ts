@@ -3,14 +3,15 @@ import { CREWS } from '../../hooks/crews'
 import { MOST_HELPERS } from '../../hooks/pixels'
 import { asItCame, tick, tickedOf, tickNone, tickOnly } from '../../hooks/repertoire'
 import { everyoneFrom, isSameEveryone, isSameLook, NOBODY, NOTHING, WARDROBE } from '../../hooks/wardrobe'
-import { seasonal } from './options'
 import type { Options, Store } from './options'
 import { paintPicture, photo, portrait, shelves } from './pictures'
 import type { Picture } from './pictures'
+import { createPlanner } from './planner'
+import type { Act, Choice, Dial } from './planner'
 
-// Laid out as the wardrobe of the desktop plugin in `hooks/window.tsx` and `hooks/playbill.tsx`, but for its schedule.
+// Laid out as the wardrobe of the desktop plugin in `hooks/window.tsx`, `hooks/playbill.tsx`, and `hooks/planner.tsx`.
 const sides = ['Outfits', 'Animations'] as const
-const tabs = [['favourites', 'Favourites'], ['crews', 'Teams'], ['sets', 'Sets'], ['hat', 'Hats'], ['clothes', 'Clothes'], ['accessory', 'Accessories']] as const
+const tabs = [['favourites', 'Favourites'], ['crews', 'Teams'], ['sets', 'Sets'], ['hat', 'Hats'], ['clothes', 'Clothes'], ['accessory', 'Accessories'], ['schedule', 'Schedule']] as const
 type Tab = typeof tabs[number][0]
 const parts = [['everyone', 'Everyone'], ['him', 'Just Clawd'], ['minis', 'Just the minis']] as const
 const slots = ['hat', 'clothes', 'accessory'] as const
@@ -34,6 +35,11 @@ function setsFor(who: number) {
     return looks.map((look, i) => ({ key: `set-${id}-${i}`, name: looks.length > 1 ? `${name} ${i + 1}` : name, look }))
   })
 }
+
+/** Times as the browser has them: 20:00, or 8:00 PM. */
+const isBy12 = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hour12
+const timed = (text: string) => !isBy12 ? text
+  : text.replace(/\b(\d\d):(\d\d)\b/g, (_, hour, minute) => `${hour % 12 || 12}:${minute} ${hour < 12 ? 'AM' : 'PM'}`)
 
 const dark = { colorScheme: 'dark', back: '#1f1e1d', line: '#4a4a46', text: '#f4f1ea', soft: '#b5b2a8', on: '#d97757' }
 const light: typeof dark = { colorScheme: 'light', back: '#faf9f5', line: '#d9d6cc', text: '#1f1e1d', soft: '#5f5d56', on: '#b9532f' }
@@ -64,6 +70,7 @@ export function createMenu(store: Store) {
   let part: Shown['part'] = 'everyone'
   let who = 0
   const open = new Set<string>()
+  const planner = createPlanner(store, titleOf)
   let returnTo: Element | null = null
 
   type Child = Node | string
@@ -87,8 +94,8 @@ export function createMenu(store: Store) {
   }
   const person = (look: Look, one: number, view: Parameters<typeof portrait>[2], size: number) =>
     picture(JSON.stringify([slots.map(slot => look[slot]), one, view, size]), () => portrait(look, one, view, size))
-  const everyoneIn = (everyone: Everyone) =>
-    picture(JSON.stringify([everyone.him, ...everyone.minis].map(look => slots.map(slot => look[slot]))), () => photo(everyone, 1.5))
+  const everyoneIn = (everyone: Everyone, size = 1.5, isFaded = false) =>
+    picture(JSON.stringify([size, ...[everyone.him, ...everyone.minis].map(look => slots.map(slot => look[slot]))]), () => photo(everyone, size), isFaded)
 
   /** `key` is what the focus finds it by again once everything is drawn anew. */
   const button = (key: string, press: () => void, isOn: boolean | undefined, style: Style, ...children: Child[]) => {
@@ -119,15 +126,75 @@ export function createMenu(store: Store) {
     border: `1px solid ${isOn ? colors.on : 'transparent'}`, borderRadius: '10px',
   }, image, make('span', { ...small, overflowWrap: 'anywhere' }, name))
 
-  /** The hat of the season goes with the first thing that is picked, unless that is this very hat. */
-  const wear = (how: (now: Everyone) => Everyone) => {
-    const { everyone, isUnpicked } = store.now()
-    const next = how(everyone)
-    store.change({ everyone: isUnpicked && next.him.hat === seasonal.him.hat ? how(NOBODY) : next })
-  }
+  const { wear } = store
   const redraw = (change: () => void) => () => { change(); draw() }
 
-  const cards = ({ everyone, favourites }: Options): Node => {
+  /** Does it, and has the focus where it belongs then. */
+  const doing = ({ press }: Act) => () => {
+    const key = press()
+    draw()
+    if (key) focusOn(key)
+  }
+  const does = (act: Act, name = act.label, style: Style = { color: colors.soft, ...small }) => {
+    const element = button(act.key, doing(act), undefined, style, act.label)
+    return name === act.label ? element : named(element, name)
+  }
+  const strong = (text: string, style: Style = {}) => make('span', { fontWeight: '600', ...style }, text)
+  const boxed = { border: `1px solid ${dark.line}`, borderRadius: '8px', padding: '4px 14px' }
+  const schedule = ({ overlap, next, offers, rows, add, looks, form }: ReturnType<typeof planner.now>): Node => {
+    if (looks) {
+      return make('div', {}, row({ marginBottom: '8px', gap: '2px 12px', alignItems: 'baseline' }, strong('Which look?'), does(looks.cancel)),
+        grid(134, ...looks.cards.map(look => card(look.key, look.name, doing(look), false, everyoneIn(look.everyone)))))
+    }
+    if (form) {
+      const choice = (one: Choice, name = one.label) => named(button(one.key, doing(one), one.isOn,
+        { padding: '3px 9px', borderRadius: '8px', border: `1px solid ${one.isOn ? colors.on : 'transparent'}`, fontWeight: one.isOn ? '600' : '400' }, name), one.label)
+      const turn = (one: Act, sign: string) => named(button(one.key, doing(one), undefined, { ...boxed, borderColor: colors.line, padding: '2px 9px' }, sign), one.label)
+      const dials = ({ title, dials: all }: { title: string; dials: Dial[] }) => row({ alignItems: 'center', gap: '4px 12px' }, soft(title, { width: '32px' }),
+        ...all.map(({ less, text, more }) => make('div', { display: 'flex', alignItems: 'center', gap: '4px' }, turn(less, '−'),
+          strong(timed(text), { minWidth: /^[A-Z]/.test(text) ? '78px' : text.length > 2 ? '66px' : '24px', textAlign: 'center' }), turn(more, '+'))))
+      return make('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' },
+        everyoneIn(form.everyone, 2),
+        make('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }, strong(form.name), make('span', { color: colors.soft }, timed(form.when)), does(form.another)),
+        row({}, ...form.which.map(one => choice(one))),
+        ...form.weekdays.length ? [row({}, ...form.weekdays.map(one => choice(one, one.label.slice(0, 3))))] : [],
+        ...form.dates.map(dials),
+        row({}, ...form.parts.map(one => choice(one))),
+        row({ gap: '6px 20px' }, ...form.hours.map(dials)),
+        row({ gap: '8px', marginTop: '4px' },
+          does(form.save, undefined, { ...boxed, borderColor: colors.on, background: colors.on, color: '#ffffff', fontWeight: '600' }),
+          does(form.cancel, undefined, { ...boxed, borderColor: colors.line })))
+    }
+    return make('div', {},
+      ...rows.length ? [] : [row({ color: colors.soft, textAlign: 'center', marginBottom: '8px' }, 'Dress them by the clock or the calendar. When the time is over they change back.')],
+      row({ gap: '6px' }, ...offers.map(offer => {
+        const one = card(offer.key, offer.name, doing(offer), false, everyoneIn(offer.everyone))
+        one.append(soft(timed(offer.when)))
+        return one
+      })),
+      ...rows.map(({ name, everyone, when, isOn, isNow, note, flip, change, remove }) => {
+        const toggle = named(button(flip.key, doing(flip), undefined, {
+          flex: '0 0 auto', display: 'flex', boxSizing: 'border-box', width: '34px', height: '20px', padding: '3px', borderRadius: '10px',
+          justifyContent: isOn ? 'flex-end' : 'flex-start', background: isOn ? colors.on : '#8a8780',
+        }, make('span', { width: '14px', height: '14px', borderRadius: '7px', background: '#ffffff' })), timed(flip.label))
+        toggle.setAttribute('role', 'switch')
+        toggle.setAttribute('aria-checked', String(isOn))
+        return make('div', {
+          display: 'flex', alignItems: 'center', gap: '12px', padding: '6px 10px', marginBottom: '6px',
+          border: `1px solid ${isNow ? colors.on : colors.line}`, borderRadius: '10px',
+        }, everyoneIn(everyone, 1, !isOn),
+        make('div', { flex: '1', minWidth: '0' }, strong(name, { display: 'block', color: isOn ? colors.text : colors.soft }),
+          soft(timed(when) + (note ? ` (${note})` : ''), { display: 'block' }),
+          row({ justifyContent: 'flex-start', gap: '0 8px', marginLeft: '-4px' }, does(change, `Change ${name}`), does(remove, `Remove ${name}`))),
+        toggle)
+      }),
+      make('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', marginTop: '10px', textAlign: 'center' },
+        ...overlap ? [row({ alignItems: 'baseline', gap: '0 8px' }, soft(overlap.text), ...overlap.act ? [does(overlap.act, undefined, small)] : [])] : [],
+        ...next ? [soft(timed(next))] : [],
+        add ? does(add, undefined, { ...boxed, borderColor: colors.line }) : soft('There is no room for more.')))
+  }
+
+  const cards = ({ everyone, favourites }: Options, plans: ReturnType<typeof planner.now>): Node => {
     const look = lookOf(everyone, who)
     const forAll = (key: string, name: string, all: Everyone) => card(key, name, () => wear(now => ({
       him: part === 'minis' ? now.him : all.him, minis: part === 'him' ? now.minis : all.minis,
@@ -141,9 +208,10 @@ export function createMenu(store: Store) {
       return grid(84, ...setsFor(who).map(({ key, name, look: set }) =>
         card(key, name, () => wear(now => withLook(now, who, set)), isSameLook(set, look), person(set, who, 'all', 2))))
     }
+    if (tab === 'schedule') return schedule(plans)
     const slot = tab
     return grid(84, ...Object.entries(WARDROBE[slot]).map(([id, { name }]) =>
-      card(`${slot}-${id}`, name, () => wear(now => withLook(now, who, { ...lookOf(now, who), [slot]: lookOf(now, who)[slot] === id ? undefined : id })), look[slot] === id,
+      card(`${slot}-${id}`, name, () => wear(now => withLook(now, who, { ...lookOf(now, who), [slot]: lookOf(now, who)[slot] === id ? undefined : id }), true), look[slot] === id,
         person({ [slot]: id }, who, slot === 'hat' ? 'head' : 'rest', 2))))
   }
 
@@ -151,6 +219,7 @@ export function createMenu(store: Store) {
     const { everyone, favourites } = options
     const look = lookOf(everyone, who)
     const isBare = isSameEveryone(everyone, NOBODY)
+    const plans = planner.now(options)
     const isSaved = favourites.some(one => isSameEveryone(one, everyone))
     const seat = (one: number) => {
       const wears = lookOf(everyone, one)
@@ -163,6 +232,7 @@ export function createMenu(store: Store) {
       row({ alignItems: 'flex-end' }, seat(0), row({ alignItems: 'flex-end' }, ...seats.slice(1).map(seat))),
       row({ marginTop: '8px', gap: '0 8px', textAlign: 'center' }, make('span', { fontWeight: '600' }, nameOf(who)),
         make('span', { color: colors.soft }, thingsIn(look).join(', ') || 'nothing on')),
+      ...plans.lines.map(({ text, act }) => row({ marginTop: '4px', gap: '0 8px', alignItems: 'baseline', textAlign: 'center' }, make('span', { color: colors.on }, timed(text)), does(act))),
       row({ marginTop: '4px', gap: '2px 12px', minHeight: '20px' }, ...isBare ? [] : [
         plain('star', isSaved ? '★ Remove from favourites' : '☆ Save this look', () => store.change({
           favourites: isSaved ? favourites.filter(one => !isSameEveryone(one, everyone)) : [everyone, ...favourites],
@@ -170,13 +240,13 @@ export function createMenu(store: Store) {
         ...isSameLook(look, NOTHING) ? [] : [plain('undress', `Undress ${who === 0 ? 'Clawd' : `mini ${who}`}`, () => wear(now => withLook(now, who, NOTHING)))],
         plain('undress-all', 'Undress everyone', () => wear(() => NOBODY)),
       ]),
-      row({ margin: '10px 0', gap: '2px 6px' }, ...tabs.map(([id, name]) =>
-        button(`tab-${id}`, redraw(() => { tab = id }), id === tab, { padding: '4px 7px 0', fontWeight: '500' }, name, line(id === tab)))),
+      row({ margin: '10px 0', gap: '2px 1px' }, ...tabs.map(([id, name]) =>
+        button(`tab-${id}`, redraw(() => { tab = id }), id === tab, { padding: '4px 6px 0', fontWeight: '500' }, name, line(id === tab)))),
       ...isForAll(tab) && (tab === 'crews' || favourites.length) ? [
         row({ marginBottom: '8px', gap: '2px 10px' }, ...parts.map(([id, name]) =>
           button(`for-${id}`, redraw(() => { part = id }), id === part, { ...small, fontWeight: id === part ? '600' : '400' }, name))),
       ] : [],
-      cards(options),
+      cards(options, plans),
     ]
   }
 
@@ -241,6 +311,7 @@ export function createMenu(store: Store) {
   ]
 
   let page: HTMLElement | undefined
+  const focusOn = (key: string) => [...tree.querySelectorAll<HTMLElement>('[data-key]')].find(one => one.dataset.key === key)?.focus()
   /** Draws it all anew, but keeps the focus and, on the same side, how far down it was. */
   const draw = (isSameSide = true) => {
     if (!root.isConnected) return
@@ -286,7 +357,7 @@ export function createMenu(store: Store) {
     who = whom
     side = 'Outfits'
     // A mini that was clicked is there to be dressed.
-    if (whom > 0 && isForAll(tab)) tab = 'sets'
+    if (whom > 0 && (isForAll(tab) || tab === 'schedule')) tab = 'sets'
     colors = isDark(anchor) ? dark : light
     returnTo = focused
     place(him)

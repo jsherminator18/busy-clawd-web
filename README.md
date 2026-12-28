@@ -104,12 +104,12 @@ In some browsers, just opening the link brings up the install page too.
 
 Right-click Clawd or one of his minis to open his menu:
 
-- **Outfits** dresses all six at once, as pirates, wizards, a film crew, and more. You can also click one of them at the top to pick a set, hat, clothes, or accessory just for them, and save your own looks as favourites.
+- **Outfits** dresses all six at once, as pirates, wizards, a film crew, and more. You can also click one of them at the top to pick a set, hat, clothes, or accessory just for them, and save your own looks as favourites. **Schedule** dresses them by the clock or the calendar, such as pyjamas in the evening or party hats at New Year. When the time is over, they change back.
 - **Animations** lets you choose how he turns up, which computers he uses, his silly thoughts, whether he celebrates, and what he does while he waits or is out of usage. That includes taking two minis to the bar, which he only does if you pick it. You also pick how many minis may stand beside him there, whether a clock shows when your usage comes back, and whether he moves even if animations are turned off on your computer.
 
 To get your browser's own menu instead, hold Shift while you right-click.
 
-**Only in the [desktop plugin](docs/desktop-plugin.md):** the schedule for outfits, messages between agents and sessions, and the scenes for an agent that fails and a lost connection.
+**Only in the [desktop plugin](docs/desktop-plugin.md):** messages between agents and sessions, and the scenes for an agent that fails and a lost connection.
 
 ## Privacy
 
@@ -124,7 +124,7 @@ To pick a scene, he looks at:
 - the percentage on the usage button, and when it says your usage resets
 - clicks and right-clicks on himself, clicks on the stop button, and the Escape key
 - the page's background color, so that his menu matches it
-- your computer's clock, for his Santa hat, his shivers, and for when there is usage again
+- your computer's clock, for his Santa hat, his shivers, the outfits you schedule, and for when there is usage again
 
 ## Development
 
