@@ -1,4 +1,4 @@
-import type { Everyone, Look, Movement, Step, Timetable } from '../../types'
+import type { Everyone, Look, Step, Timetable } from '../../types'
 import { MOST_HELPERS } from '../../hooks/pixels'
 import { IDLE } from '../../hooks/idles'
 import { chosenFrom, tickedOf } from '../../hooks/repertoire'
@@ -6,6 +6,12 @@ import type { Chosen } from '../../hooks/repertoire'
 import { hasPlans, HERE, isInSeason, nextAt, nextEdge, seasonEdge, stepped, timetableFrom, wearsAt } from '../../hooks/schedule'
 import type { Now } from '../../hooks/schedule'
 import { everyoneFrom, favouritesFrom, isSameEveryone, isSameLook, NOBODY } from '../../hooks/wardrobe'
+
+/** As the system has it, until something else is picked. */
+type Movement = 'system' | 'always' | 'never'
+export const isMoving = (movement: Movement, isReduced: boolean): boolean => movement === 'system' ? !isReduced : movement === 'always'
+/** Picking what the system says anyway has him follow it again. */
+export const movementFor = (isOn: boolean, isReduced: boolean): Movement => isOn === !isReduced ? 'system' : isOn ? 'always' : 'never'
 
 /** What is kept of what was picked in his menu. */
 type Kept = {
@@ -50,7 +56,7 @@ export function keptFrom(kept: unknown): Kept {
     ...(Object(everyone) === everyone && { everyone: everyoneFrom(everyone) }),
     favourites: favouritesFrom(favourites),
     most: most === 0 || most === 1 ? most : MOST_HELPERS,
-    movement: movement === 'always' ? 'always' : 'system',
+    movement: movement === 'always' || movement === 'never' ? movement : 'system',
     hasClock: hasClock === true,
     chosen: chosenFrom(chosen),
     schedule: timetableFrom(schedule),

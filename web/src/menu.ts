@@ -4,6 +4,7 @@ import { MOST_HELPERS } from '../../hooks/pixels'
 import { asItCame, tick, tickedOf, tickNone, tickOnly } from '../../hooks/repertoire'
 import { isTwelve } from '../../hooks/spent'
 import { everyoneFrom, isSameEveryone, isSameLook, NOBODY, NOTHING, WARDROBE } from '../../hooks/wardrobe'
+import { isMoving, movementFor } from './options'
 import type { Options, Store } from './options'
 import { paintPicture, photo, portrait, shelves } from './pictures'
 import type { Picture } from './pictures'
@@ -59,7 +60,7 @@ function isDark(anchor: Element | null): boolean {
 }
 
 /** The menu that a right-click on him opens: what they wear, what he does, and the settings. */
-export function createMenu(store: Store) {
+export function createMenu(store: Store, reducedMotion: MediaQueryList) {
   // In a tree of its own the styles of the page don't get at it. The page's rules may forbid style sheets, so it has none.
   const root = document.createElement('div')
   root.dataset.busyClawdMenu = ''
@@ -266,8 +267,10 @@ export function createMenu(store: Store) {
   const animations = ({ chosen, most, movement, hasClock }: Options): Child[] => [
     setting('Minis beside him', [[MOST_HELPERS, 'Up to five'], [1, 'One'], [0, 'None']], most, to => store.change({ most: to })),
     setting('Clock when out of usage', [['off', 'Off'], ['on', 'On']], hasClock ? 'on' : 'off', to => store.change({ hasClock: to === 'on' })),
-    setting('Movement', [['system', 'Follow the system'], ['always', 'Always']], movement, to => store.change({ movement: to })),
-    row({ marginBottom: '12px', textAlign: 'center' }, soft('Always: even if animations are off on your computer', { fontSize: '11px' })),
+    setting('Movement', [['off', 'Off'], ['on', 'On']], isMoving(movement, reducedMotion.matches) ? 'on' : 'off',
+      to => store.change({ movement: movementFor(to === 'on', reducedMotion.matches) })),
+    row({ marginBottom: '12px', textAlign: 'center' },
+      ...reducedMotion.matches ? [soft('Animations are off on your computer, so this starts out off.', { fontSize: '11px' })] : []),
     ...shelves.map(({ kind, picture: draws, least = 94 }) => {
       const ticked = tickedOf(kind, chosen)
       const isOpen = open.has(kind.id)

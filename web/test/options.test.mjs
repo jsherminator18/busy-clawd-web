@@ -6,7 +6,7 @@ const result = await build({
   stdin: { contents: `export * from './options'; export { shelves, portrait, photo } from './pictures'; export { WARDROBE } from '../../hooks/wardrobe'; export { paint } from '../../hooks/pixels'; export { createPlanner } from './planner'`, resolveDir: 'web/src', loader: 'ts' },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false,
 })
-const { keptFrom, createOptions, shelves, portrait, photo, WARDROBE, paint, createPlanner } =
+const { keptFrom, createOptions, isMoving, movementFor, shelves, portrait, photo, WARDROBE, paint, createPlanner } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 const plain = keptFrom(null)
 const bare = { him: {}, minis: [{}, {}, {}, {}, {}] }
@@ -33,6 +33,17 @@ test('takes only what there is to pick from whatever was kept', () => {
   const picked = { everyone: { him: { hat: 'santa' }, minis: [{}, { clothes: 'suit' }, {}, {}, {}] }, favourites: [], most: 0, movement: 'always', hasClock: true, chosen: { 'idle/*': false },
     schedule: { entries: [{ id: 'a', isOn: true, everyone: bare, from: 36, to: 44, days: [1, 2] }], skipped: [{ id: 'a', day: 20000 }] } }
   assert.deepEqual(keptFrom(JSON.parse(JSON.stringify(picked))), picked)
+})
+
+test('moves as the system says until something else is picked', () => {
+  for (const isReduced of [false, true]) {
+    assert.equal(isMoving(plain.movement, isReduced), !isReduced)
+    for (const isOn of [false, true]) {
+      const { movement } = keptFrom({ movement: movementFor(isOn, isReduced) })
+      assert.equal(isMoving(movement, isReduced), isOn)
+      assert.equal(movement === 'system', isOn !== isReduced)
+    }
+  }
 })
 
 test('keeps what is picked, hears of other tabs, and does without storage', t => {

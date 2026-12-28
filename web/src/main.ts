@@ -5,7 +5,7 @@ import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, o
 import { createDebug } from './debug'
 import { createMenu } from './menu'
 import { createMemory } from './memory'
-import { createOptions, looksEvery } from './options'
+import { createOptions, isMoving, looksEvery } from './options'
 import { isCovered, positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
@@ -42,7 +42,8 @@ function mount() {
     menu.draw()
     schedule()
   }, signal)
-  const menu = createMenu(options)
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const menu = createMenu(options, motion)
   const picked = () => {
     const { everyone, most, inSeason } = options.now()
     return { everyone, most, chosen: inSeason }
@@ -57,7 +58,6 @@ function mount() {
   let readAt = -Infinity
   let readTimer = 0
   let isBusy = false
-  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let anchor: HTMLElement | null = null
   let tracker = createTracker()
   let crewTracker = createCrew()
@@ -143,7 +143,7 @@ function mount() {
     const { activity, delay } = tracker.update(signals, now)
     isBusy = !isResting(activity)
     report(activity + (crew.agents ? ` + ${crew.agents} agents` : '') + (crew.hasShell ? ' + background command' : crew.shellEnd ? ` + command ${crew.shellEnd}` : ''))
-    renderer.show(activity, motion.matches && options.now().movement !== 'always', crew, room)
+    renderer.show(activity, !isMoving(options.now().movement, motion.matches), crew, room)
     clearTimeout(timer)
     const next = Math.min(delay ?? Infinity, crewDelay ?? Infinity,
       until === undefined || !spent ? Infinity : Math.min(looksEvery, until - clockTime))
@@ -185,7 +185,10 @@ function mount() {
     event.stopPropagation()
     menu.show(him, who, anchor, focused)
   }, { capture: true, signal })
-  motion.addEventListener('change', schedule, { signal })
+  motion.addEventListener('change', () => {
+    menu.draw()
+    schedule()
+  }, { signal })
   window.addEventListener('resize', schedule, { signal })
   window.addEventListener('popstate', resetTurn, { signal })
   window.addEventListener('pageshow', resetTurn, { signal })
