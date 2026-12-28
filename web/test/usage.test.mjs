@@ -51,3 +51,14 @@ test('holds on to a moment that is only told in whole minutes', () => {
   assert.equal(usage.update(weekly(100, 'in 9 min'), now + 80_000).until, until)
   assert.notEqual(usage.update(weekly(100, 'in 30 min'), now + 90_000).until, until)
 })
+
+test('takes the same label for another time once enough has passed', () => {
+  const usage = createUsage()
+  const label = 'Usage: 5-hour limit: 100%, Resets 3:00 PM'
+  const until = at(2026, 11, 28, 15)
+  assert.deepEqual(usage.update(label, at(2026, 11, 28, 14)), { spent: true, until })
+  assert.deepEqual(usage.update(label, at(2026, 11, 28, 20)), { spent: false, until })
+  // Nobody looked until the next day, when it is full again.
+  assert.deepEqual(usage.update(label, at(2026, 11, 29, 14)), { spent: true, until: at(2026, 11, 29, 15) })
+  assert.equal(usage.update(label, at(2026, 11, 29, 15)).spent, false)
+})

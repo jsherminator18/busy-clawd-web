@@ -670,3 +670,34 @@ test('he keeps trying while the page says the connection is lost', async t => {
   await check('working')
   assert.deepEqual(errors, [])
 })
+
+test('a right-click on what covers him is for that', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web.user.js')
+  const { menu, open } = await still(page, '400px')
+  await page.evaluate(() => document.addEventListener('contextmenu', () => {
+    document.body.dataset.heard = String(Number(document.body.dataset.heard ?? 0) + 1)
+  }))
+  // A dialog in a layer that only holds it. What is clicked is a bare piece of text in it.
+  const cover = background => page.evaluate(color => {
+    document.querySelector('#layer')?.remove()
+    const [layer, dialog, text] = ['div', 'div', 'p'].map(tag => document.createElement(tag))
+    layer.id = 'layer'
+    Object.assign(layer.style, { position: 'fixed', inset: '0', zIndex: '5' })
+    Object.assign(dialog.style, { height: '100%', background: color })
+    Object.assign(text.style, { margin: '0', height: '100%' })
+    dialog.append(text)
+    layer.append(dialog)
+    document.body.append(layer)
+  }, background)
+  await cover('rgb(255, 255, 0)')
+  await open()
+  assert.equal(await page.evaluate(() => document.body.dataset.heard), '1')
+  assert.equal(await menu.count(), 0)
+  // He can be seen through a layer with nothing painted in it.
+  await cover('')
+  await open()
+  await menu.waitFor()
+  assert.equal(await page.evaluate(() => document.body.dataset.heard), '1')
+  assert.equal(await page.locator('canvas[data-busy-clawd]').evaluate(c => c.style.pointerEvents), 'none')
+  assert.deepEqual(errors, [])
+})

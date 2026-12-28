@@ -6,6 +6,8 @@ const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const same = 1.5 * minute
 /** A label can stay for a while after its time has come. For this long that isn't taken for the next such time. */
 const stays = hour
+/** After this long the same label is about another time, such as 3 PM a day later. */
+const repeats = 12 * hour
 
 const isFull = (label: string) => /\b100%/.test(label)
 
@@ -57,7 +59,7 @@ export function createUsage() {
         known = until = undefined
         return { spent: false }
       }
-      if (label !== known) {
+      if (label !== known || (until !== undefined && now >= until + repeats)) {
         known = label
         const next = resetFrom(label, now)
         if (next === undefined || until === undefined || Math.abs(next - until) > same) until = next

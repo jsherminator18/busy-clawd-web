@@ -45,3 +45,22 @@ export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): 
   }
   return fits ? room : null
 }
+
+/** Whether an element paints anything behind what is in it. The page also has layers that only hold others. */
+const isPainted = (element: Element): boolean => {
+  const { backgroundColor, backgroundImage } = getComputedStyle(element)
+  return backgroundImage !== 'none' || !/^transparent$|^rgba\(.*, 0\)$|\/ 0\)$/.test(backgroundColor)
+}
+
+/** Whether something of the page, such as a menu or a dialog, is in front of him at this place in the window. */
+export function isCovered(canvas: HTMLCanvasElement, anchor: Element, x: number, y: number): boolean {
+  // Clicks go through him, so he is only found while they don't.
+  canvas.style.pointerEvents = 'auto'
+  const top = document.elementFromPoint(x, y)
+  canvas.style.pointerEvents = 'none'
+  if (top === canvas) return false
+  for (let element = top; element && !element.contains(anchor); element = element.parentElement) {
+    if (isPainted(element)) return true
+  }
+  return false
+}

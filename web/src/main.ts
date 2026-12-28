@@ -5,7 +5,7 @@ import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, o
 import { createDebug } from './debug'
 import { createMenu } from './menu'
 import { createOptions, looksEvery } from './options'
-import { positionCanvas } from './placement'
+import { isCovered, positionCanvas } from './placement'
 import { createRenderer } from './renderer'
 import { createScene } from './scene'
 import { createUsage } from './usage'
@@ -178,7 +178,7 @@ function mount() {
     if (event.shiftKey || canvas.hidden || event.target === menu.root) return
     const him = canvas.getBoundingClientRect()
     const who = scene.whoIsAt(event.clientX - him.left, event.clientY - him.top)
-    if (who === undefined) return
+    if (who === undefined || !anchor || isCovered(canvas, anchor, event.clientX, event.clientY)) return
     event.preventDefault()
     event.stopPropagation()
     menu.show(him, who, anchor, focused)

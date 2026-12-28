@@ -60,13 +60,21 @@ export function keptFrom(kept: unknown): Kept {
 /** What was picked, kept in this browser. `changed` hears of every change, also one made in another tab or by the clock. */
 export function createOptions(changed: () => void, signal: AbortSignal) {
   const load = (): Kept => {
+    let text: string | null
     try {
-      return keptFrom(JSON.parse(localStorage.getItem(storageKey) ?? 'null'))
+      text = localStorage.getItem(storageKey)
+    } catch {
+      // Without storage there is only what was picked on this page.
+      return kept
+    }
+    try {
+      return keptFrom(JSON.parse(text ?? 'null'))
     } catch {
       return keptFrom(null)
     }
   }
-  let kept = load()
+  let kept = keptFrom(null)
+  kept = load()
   const work = (at: number): Options => {
     const { schedule } = kept
     const plan = hasPlans(schedule) ? { at, now: wearsAt(schedule, at), next: nextAt(schedule, at) } : undefined
@@ -100,6 +108,12 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
   window.addEventListener('storage', event => {
     // Without a key all of it was cleared.
     if (event.key !== null && event.key !== storageKey) return
+    kept = load()
+    update()
+  }, { signal })
+  // A page that was left and is gone back to didn't hear of other tabs meanwhile.
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return
     kept = load()
     update()
   }, { signal })

@@ -59,6 +59,25 @@ test('keeps what is picked, hears of other tabs, and does without storage', t =>
   assert.equal(without.now().most, 1)
 })
 
+test('takes over what other tabs picked while the page was left', t => {
+  const kept = storage()
+  const store = open(t)
+  store.change({ most: 1 })
+  // It hears of nothing while it is away.
+  kept.set('busy-clawd-web', JSON.stringify({ ...plain, most: 1, favourites: [{ ...bare, him: { hat: 'pirate' } }] }))
+  const comeBack = persisted => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }))
+  comeBack(true)
+  store.change({ hasClock: true })
+  const { favourites, hasClock } = JSON.parse(kept.get('busy-clawd-web'))
+  assert.equal(favourites[0].him.hat, 'pirate')
+  assert.equal(hasClock, true)
+  // Without storage, what was picked here still counts.
+  globalThis.localStorage = { getItem() { throw new Error() }, setItem() { throw new Error() } }
+  store.change({ most: 0 })
+  comeBack(true)
+  assert.equal(store.now().most, 0)
+})
+
 test('has a picture of everything, and leaves his own drawing as it was', () => {
   const before = JSON.stringify(paint)
   const pictures = shelves.flatMap(({ kind, picture }) => kind.turns.map((_, which) => picture(which)))
