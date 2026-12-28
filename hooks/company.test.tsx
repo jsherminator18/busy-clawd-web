@@ -5,7 +5,7 @@ import type { Doing } from '../types'
 import { companyFrom, companyNow, keepCompany, lookAtCompany } from './company'
 import { begin, betweenOf, DUCK, dropOf, hear, isMoving, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
-import { test } from './patient'
+import { paced, test } from './patient'
 import { CLAY, INK, INSET, LEFT } from './pixels'
 import { deliver } from './post'
 import { register } from './register'
@@ -224,7 +224,7 @@ for (const surface of ['desktop', 'vscode'] as const) {
     const { kept, is } = engine(on)
     await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
     await $.turn.start({ text: 'hi', turnId: 't1' })
-    const him = await $.ui.mount(beside)
+    const him = paced(await $.ui.mount(beside))
     const minis = async (): Promise<number> => (await him.findAll({ type: 'Box', in: 'clawd-0' })).filter(({ props }) => props.backgroundColor === CLAY && Math.abs(Number(props.width) - 12 / (16 / 3)) < 0.01).length
     for (const id of ['a', 'b', 'c']) await $.turn.start({ text: '', turnId: id, agentId: id })
     await him.advance(3000)
@@ -361,7 +361,7 @@ test('with five minis he is drawn whatever they all wear, however much there is 
   engine(on, new Map<string, unknown>([['outfit', { him: look, minis: [look, look, look, look, look] }]]))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.turn.start({ text: 'hi', turnId: 't1' })
-  const him = await $.ui.mount(beside)
+  const him = paced(await $.ui.mount(beside))
   for (const id of ['a', 'b', 'c', 'd', 'e']) await $.turn.start({ text: '', turnId: id, agentId: id })
   await him.advance(4000)
   const boxes = await him.findAll({ type: 'Box', in: 'clawd-0' })

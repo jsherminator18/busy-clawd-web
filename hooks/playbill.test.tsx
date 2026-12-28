@@ -241,10 +241,10 @@ test('one that is added to a list is there by itself: he does it, and it has its
 
     const [pictures, words] = [ownWindow('desktop'), ownWindow('terminal')]
     const has = async ({ drawn }: typeof words, ...what: string[]): Promise<boolean[]> => (tree => what.map(one => tree.includes(one)))(await drawn())
-    expect(await has(pictures, 'Waiting for you, 27 of 27, unfolded', '"Does a cartwheel, ticked"', '"Only this one: Does a cartwheel"', 'fill=\\"#123456\\"')).toEqual([true, true, true, true])
-    expect(await has(words, 'Waiting for you: 27 of 27', '"[x] Does a cartwheel"')).toEqual([true, true])
+    expect(await has(pictures, 'Waiting for you, 28 of 28, unfolded', '"Does a cartwheel, ticked"', '"Only this one: Does a cartwheel"', 'fill=\\"#123456\\"')).toEqual([true, true, true, true])
+    expect(await has(words, 'Waiting for you: 28 of 28', '"[x] Does a cartwheel"')).toEqual([true, true])
     await choose(pictures.$, now => flip(IDLE, cartwheel, now))
-    expect(await has(pictures, 'Waiting for you, 26 of 27, unfolded', '"Does a cartwheel"')).toEqual([true, true])
+    expect(await has(pictures, 'Waiting for you, 27 of 28, unfolded', '"Does a cartwheel"')).toEqual([true, true])
     expect(await has(words, '"[ ] Does a cartwheel"')).toEqual([true])
     await choose(pictures.$, now => tickOnly(IDLE, cartwheel, now))
     for (const one of [pictures, words]) expect(await has(one, 'Every time: Does a cartwheel')).toEqual([true])

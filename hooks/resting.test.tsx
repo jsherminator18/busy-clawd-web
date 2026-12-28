@@ -1,6 +1,6 @@
 import type { On } from 'claude-code'
 import { expect, mock } from 'claude-code/testing'
-import { test } from './patient'
+import { paced, test } from './patient'
 import type { Engine, FoundElement } from 'claude-code/testing'
 
 import type { Spent } from '../types'
@@ -71,7 +71,7 @@ for (const surface of SURFACES) {
     const kept = new Map<string, unknown>()
     const clock = engine(on, kept)
     await runsOut($, clock, surface)
-    const him = await $.ui.mount(spot(surface))
+    const him = paced(await $.ui.mount(spot(surface)))
     const ui = await $.ui.mount(wardrobe(surface))
     await ui.press({ key: 'side-animations' })
     await ui.press({ key: 'kind-spent' })
@@ -114,7 +114,7 @@ for (const surface of SURFACES) {
     const kept = new Map<string, unknown>()
     const clock = engine(on, kept)
     await runsOut($, clock, surface)
-    const him = await $.ui.mount(spot(surface))
+    const him = paced(await $.ui.mount(spot(surface)))
     await him.setMotionReduced(true)
     const ui = await $.ui.mount(wardrobe(surface))
     await ui.press({ key: 'side-animations' })

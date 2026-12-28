@@ -10,7 +10,7 @@ A small Clawd who stands on the message box in [Claude Code on the web](https://
 </tr>
 <tr>
 <td align="center"><img src="docs/compact.gif" alt="Clawd hops on a soft laptop and squashes lines of text into one"><br><b>Squashes the conversation</b><br>When it is compacted</td>
-<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>26 small things to do while he waits, and then a nap</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Keeps himself busy</b><br>27 small things to do while he waits, and then a nap</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles, and waves"><br><b>Says hello</b><br>Click him or a mini</td>
 </tr>
 </table>

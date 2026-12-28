@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 import { columnsFor, ROWS } from './cells'
 import { classicFrom } from './classic'
-import { test } from './patient'
+import { paced, test } from './patient'
 import { CLAY } from './pixels'
 import { roomInClassic } from './terminal'
 
@@ -259,7 +259,7 @@ test('without colors he is solid there as well', async ($, on) => {
 test('what he is made of is picked in his wardrobe there too, and counts at once', async ($, on) => {
   const { clock } = engine(on, ON())
   await $.session.start(START)
-  const ui = await $.ui.mount(band())
+  const ui = paced(await $.ui.mount(band()))
   await begin($)
   await pass(ui, clock, 600)
   const isQuarters = async (): Promise<boolean> => (await ui.findAll({ type: 'Text', in: 'clawd-0' })).every(({ text }) => [...text].every(one => ' ▀▄▌▐▚▞▘▝▖▗▛▜▙▟█'.includes(one)))

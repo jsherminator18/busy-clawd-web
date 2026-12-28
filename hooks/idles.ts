@@ -609,5 +609,15 @@ export const IDLES: readonly Pastime[] = [
   },
   { id: 'moonwalk', name: 'Moonwalks', lasts: 110, still: 94, draw: moonwalk, at: moonwalkAt },
   { id: 'trip', name: 'Trips over nothing', lasts: 110, still: 34, draw: trip, at: tripAt },
+  {
+    id: 'shiver',
+    name: 'Shivers',
+    lasts: 44,
+    still: 16,
+    draw: t => {
+      const cold = during(t, 3, 40, 5)
+      him({ lean: 1.5 * wave(t, 2.5) * cold, squash: 1.6 * cold, left: 3 * cold, right: 3 * cold, look: isIn(t, 6, 36) ? 'shut' : 'open' })
+    },
+  },
 ]
 export const IDLE: Kind<Pastime> = { id: 'idle', title: 'Waiting for you', when: 'Now and then, while there is nothing to do', mayBeNone: true, without: 'He just stands there.', turns: IDLES }

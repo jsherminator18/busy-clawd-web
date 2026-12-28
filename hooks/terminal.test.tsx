@@ -5,7 +5,7 @@ import type { Engine } from 'claude-code/testing'
 import type { Doing } from '../types'
 import { BLOCKS, columnsFor, NIGHT, ROWS } from './cells'
 import { CREWS } from './crews'
-import { test } from './patient'
+import { paced, test } from './patient'
 import { CLAY } from './pixels'
 import { sillyFor } from './thoughts'
 
@@ -394,7 +394,7 @@ test('in his wardrobe everything is a button, and what is picked is on him at on
   const seen = engine(on)
   await turnUp($, seen)
   await $.session.start(START)
-  const him = await $.ui.mount(beside())
+  const him = paced(await $.ui.mount(beside()))
   await wait(him, 2)
   const bare = JSON.stringify((await textsOf(him)).map(({ text, props }) => [text, props]))
   for (const placement of ['dock', 'inline'] as const) {

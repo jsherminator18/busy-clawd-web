@@ -7,7 +7,7 @@ import { ARRIVALS } from './arrivals'
 import { begin, betweenOf, dropOf, goOnMoving, idleOf, move, stillOf, tick, timeOf } from './motion'
 import type { Live } from './motion'
 import { keepMovement, movementFrom, movementNow } from './movement'
-import { test } from './patient'
+import { paced, test } from './patient'
 import { CLAY, INK } from './pixels'
 import { register } from './register'
 import { frame } from './scenes'
@@ -96,7 +96,7 @@ for (const surface of SURFACES) {
   test(`picked in his wardrobe he moves at once, and holds still again at once, on the spot (${surface})`, async ($, on) => {
     const { kept, clock } = engine(on)
     await settle($, clock, surface)
-    const him = await $.ui.mount(spots[surface])
+    const him = paced(await $.ui.mount(spots[surface]))
     await him.setMotionReduced(true)
     await him.advance(1000)
     const ui = await $.ui.mount(wardrobe(surface))
@@ -132,7 +132,7 @@ for (const surface of SURFACES) {
   test(`with it kept from before he turns up as he does for everyone, also if he is drawn before anything was looked up (${surface})`, async ($, on) => {
     engine(on, new Map<string, unknown>([['movement', 'always'], ['arrival', 2]]))
     // Not even his session has started yet.
-    const him = await $.ui.mount(spots[surface])
+    const him = paced(await $.ui.mount(spots[surface]))
     await him.setMotionReduced(true)
     const { arrives, moves } = await toldOf(him)
     expect([typeof arrives, moves]).toEqual(['number', true])
@@ -145,7 +145,7 @@ for (const surface of SURFACES) {
 test('while motion is welcome it makes no difference to him', async ($, on) => {
   const { clock } = engine(on)
   await settle($, clock, 'desktop')
-  const him = await $.ui.mount(spots.desktop)
+  const him = paced(await $.ui.mount(spots.desktop))
   const ui = await $.ui.mount(wardrobe('desktop'))
   await ui.press({ key: 'side-animations' })
   await $.turn.start({ text: 'hi', turnId: 't1' })
@@ -165,7 +165,7 @@ test('while motion is welcome it makes no difference to him', async ($, on) => {
 test('another session has it from its next message, and one that picks something itself keeps that', async ($, on) => {
   const { kept, clock } = engine(on)
   await settle($, clock, 'desktop')
-  const him = await $.ui.mount(spots.desktop)
+  const him = paced(await $.ui.mount(spots.desktop))
   const moves = async (): Promise<unknown> => (await toldOf(him)).moves
   // Picked in the other one, which writes in the same store.
   kept.set('movement', 'always')
@@ -189,7 +189,7 @@ test('with a store that is out of order he follows the system, what is picked co
   const { kept, is, clock } = engine(on)
   is.broken = true
   await settle($, clock, 'desktop')
-  const him = await $.ui.mount(spots.desktop)
+  const him = paced(await $.ui.mount(spots.desktop))
   const moves = async (): Promise<unknown> => (await toldOf(him)).moves
   await him.setMotionReduced(true)
   await him.advance(500)
@@ -219,7 +219,7 @@ test('whatever nonsense is kept, he follows the system', async ($, on) => {
   expect([movementFrom('always'), movementFrom('system')]).toEqual(['always', 'system'])
   const { kept, clock } = engine(on, new Map<string, unknown>([['movement', { is: 'always' }]]))
   await settle($, clock, 'desktop')
-  const him = await $.ui.mount(spots.desktop)
+  const him = paced(await $.ui.mount(spots.desktop))
   for (const [i, one] of nonsense.entries()) {
     kept.set('movement', one)
     await $.turn.start({ text: 'hi', turnId: `t${i}` })
