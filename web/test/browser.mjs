@@ -577,7 +577,7 @@ test('his Santa hat goes with the first thing that is picked', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('a clock says when there is usage again, and it is over on time', async t => {
+test('a clock says when there is usage again if that is picked, and it is over on time', async t => {
   const { page, errors } = await fixture(t, 'busy-clawd-web-debug.user.js', 6, 45)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(html => {
@@ -594,7 +594,17 @@ test('a clock says when there is usage again, and it is over on time', async t =
   await check('spent')
   const without = await pixels()
   await say('Usage: Weekly · all models: 100%, Resets Thu 5:00 AM')
+  // The clock is only there for whoever wants it.
+  await page.waitForTimeout(300)
+  assert.equal(await pixels(), without)
+  const { x, y, width } = await page.locator('canvas[data-busy-clawd]').boundingBox()
+  await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
+  const button = name => page.locator('[data-busy-clawd-menu]').getByRole('button', { name, exact: true })
+  await button('Animations').click()
+  await button('Clock when out of usage: On').click()
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, without)
+  await button('Clock when out of usage: Off').click()
+  await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, without)
   // It is over a quarter of a minute after the page opened, and nothing on the page changes then.
   await say('Usage: 5-hour limit: 100%, Resets 12:01 AM')
   await page.waitForTimeout(300)

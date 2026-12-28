@@ -193,8 +193,9 @@ export function createMenu(store: Store) {
     return box
   }
 
-  const animations = ({ chosen, most, movement }: Options): Child[] => [
+  const animations = ({ chosen, most, movement, hasClock }: Options): Child[] => [
     setting('Minis beside him', [[MOST_HELPERS, 'Up to five'], [1, 'One'], [0, 'None']], most, to => store.change({ most: to })),
+    setting('Clock when out of usage', [['off', 'Off'], ['on', 'On']], hasClock ? 'on' : 'off', to => store.change({ hasClock: to === 'on' })),
     setting('Movement', [['system', 'Follow the system'], ['always', 'Always']], movement, to => store.change({ movement: to })),
     row({ marginBottom: '12px', textAlign: 'center' }, soft('Always: even if animations are off on your computer', { fontSize: '11px' })),
     ...shelves.map(({ kind, picture: draws }) => {

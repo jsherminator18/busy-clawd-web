@@ -18,12 +18,12 @@ function open(t, changed = () => {}) {
 }
 
 test('takes only what there is to pick from whatever was kept', () => {
-  assert.deepEqual(plain, { favourites: [], most: 5, movement: 'system', chosen: {} })
-  for (const kept of [undefined, 3, 'x', [], { everyone: 4, favourites: {}, most: 'all', movement: true, chosen: [1] }]) {
+  assert.deepEqual(plain, { favourites: [], most: 5, movement: 'system', hasClock: false, chosen: {} })
+  for (const kept of [undefined, 3, 'x', [], { everyone: 4, favourites: {}, most: 'all', movement: true, hasClock: 'on', chosen: [1] }]) {
     assert.deepEqual(keptFrom(kept), plain)
   }
   assert.deepEqual(keptFrom({ everyone: { him: { hat: '__proto__', clothes: 7 } } }), { ...plain, everyone: bare })
-  const picked = { everyone: { him: { hat: 'santa' }, minis: [{}, { clothes: 'suit' }, {}, {}, {}] }, favourites: [], most: 0, movement: 'always', chosen: { 'idle/*': false } }
+  const picked = { everyone: { him: { hat: 'santa' }, minis: [{}, { clothes: 'suit' }, {}, {}, {}] }, favourites: [], most: 0, movement: 'always', hasClock: true, chosen: { 'idle/*': false } }
   assert.deepEqual(keptFrom(JSON.parse(JSON.stringify(picked))), picked)
 })
 

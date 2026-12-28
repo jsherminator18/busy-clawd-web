@@ -13,6 +13,8 @@ type Kept = {
   /** How many minis there may be beside him, however much room there is. */
   most: number
   movement: Movement
+  /** Whether a clock shows when there is usage again. */
+  hasClock: boolean
   /** Which of his animations were ticked or unticked. */
   chosen: Chosen
 }
@@ -27,12 +29,13 @@ const looksEvery = 3_600_000
 
 /** Only what there is to pick, whatever was kept: it may come from another version, or from something else on the page. */
 export function keptFrom(kept: unknown): Kept {
-  const { everyone, favourites, most, movement, chosen } = Object(kept) as Record<string, unknown>
+  const { everyone, favourites, most, movement, hasClock, chosen } = Object(kept) as Record<string, unknown>
   return {
     ...(Object(everyone) === everyone && { everyone: everyoneFrom(everyone) }),
     favourites: favouritesFrom(favourites),
     most: most === 0 || most === 1 ? most : MOST_HELPERS,
     movement: movement === 'always' ? 'always' : 'system',
+    hasClock: hasClock === true,
     chosen: chosenFrom(chosen),
   }
 }

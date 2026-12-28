@@ -88,7 +88,7 @@ In some browsers, just opening the link brings up the install page too.
 - **If subagents are still at work after the response,** he stays at his desk to watch them. How many minis fit depends on how wide the message box is.
 - **The small terminal** is there while he isn't at his desk. It ends with a green tick, or a red cross if the command failed.
 - **After five quiet minutes** he falls asleep. Click him to wake him up.
-- **When you are out of usage,** a small clock shows when there is some again: the day, or the time once it is less than 20 hours away. When that time comes, he wakes up.
+- **When you are out of usage,** he rests until there is some again. You can turn on a small clock in his menu that shows when that is.
 - **In a long think** he now and then does something silly, such as juggling his three dots or getting rained on.
 - **He turns up in one of nine ways** when you open a session or reload.
 - **In December** he wears a Santa hat from the 1st to the 30th, until you pick an outfit yourself.
@@ -104,7 +104,7 @@ In some browsers, just opening the link brings up the install page too.
 Right-click Clawd or one of his minis to open his menu:
 
 - **Outfits** dresses all six at once, as pirates, wizards, a film crew, and more. You can also click one of them at the top to pick a set, hat, clothes, or accessory just for them, and save your own looks as favourites.
-- **Animations** lets you choose how he turns up, which computers he uses, his silly thoughts, whether he celebrates, and what he does while he waits or is out of usage. That includes taking two minis to the bar, which he only does if you pick it. You also pick how many minis may stand beside him there, and whether he moves even if animations are turned off on your computer.
+- **Animations** lets you choose how he turns up, which computers he uses, his silly thoughts, whether he celebrates, and what he does while he waits or is out of usage. That includes taking two minis to the bar, which he only does if you pick it. You also pick how many minis may stand beside him there, whether a clock shows when your usage comes back, and whether he moves even if animations are turned off on your computer.
 
 To get your browser's own menu instead, hold Shift while you right-click.
 

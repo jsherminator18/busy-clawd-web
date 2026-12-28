@@ -104,7 +104,7 @@ function mount() {
       session = location.pathname
       openedAt = now
       arrival = nextArrival(arrival, options.now().chosen)
-      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked: options.now, resetsAt: () => resetsAt })
+      scene = createScene({ isWatched: () => document.hasFocus(), arrives: arrival, picked: options.now, resetsAt: () => options.now().hasClock ? resetsAt : undefined })
       renderer?.pause()
       renderer = createRenderer(canvas, FRAME_MS, scene.frame)
       tracker = createTracker()
