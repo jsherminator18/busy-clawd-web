@@ -100,10 +100,8 @@ In some browsers, just opening the link brings up the install page too.
 
 Right-click Clawd or one of his minis to open his menu:
 
-- **Teams** dresses all six at once, as pirates, wizards, a film crew, and more. You can also save your own looks as favourites.
-- **Outfit** has hats, clothes, and extras for Clawd and for each mini.
-- **Animations** lets you choose how he turns up, which computers he uses, what he does while he waits, and whether he celebrates.
-- **Settings** has how many minis may stand beside him, and whether he moves even if animations are turned off on your computer.
+- **Outfits** dresses all six at once, as pirates, wizards, a film crew, and more. You can also click one of them at the top to pick a set, hat, clothes, or accessory just for them, and save your own looks as favourites.
+- **Animations** lets you choose how he turns up, which computers he uses, what he does while he waits, and whether he celebrates. You also pick how many minis may stand beside him there, and whether he moves even if animations are turned off on your computer.
 
 To get your browser's own menu instead, hold Shift while you right-click.
 

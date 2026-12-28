@@ -3,10 +3,10 @@ import test from 'node:test'
 import { build } from 'esbuild'
 
 const result = await build({
-  stdin: { contents: `export * from './options'; export { shelves, portrait } from './pictures'; export { WARDROBE } from '../../hooks/wardrobe'; export { paint } from '../../hooks/pixels'`, resolveDir: 'web/src', loader: 'ts' },
+  stdin: { contents: `export * from './options'; export { shelves, portrait, photo } from './pictures'; export { WARDROBE } from '../../hooks/wardrobe'; export { paint } from '../../hooks/pixels'`, resolveDir: 'web/src', loader: 'ts' },
   tsconfig: 'web/tsconfig.json', platform: 'browser', format: 'esm', bundle: true, write: false,
 })
-const { optionsFrom, createOptions, shelves, portrait, WARDROBE, paint } =
+const { optionsFrom, createOptions, shelves, portrait, photo, WARDROBE, paint } =
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 const plain = optionsFrom(null)
 
@@ -48,8 +48,9 @@ test('has a picture of everything, and leaves his own drawing as it was', () => 
   const before = JSON.stringify(paint)
   const pictures = shelves.flatMap(({ kind, picture }) => kind.turns.map((_, which) => picture(which)))
   for (const [slot, things] of Object.entries(WARDROBE)) {
-    for (const id of Object.keys(things)) for (const who of [0, 1]) pictures.push(portrait({ [slot]: id }, who))
+    for (const id of Object.keys(things)) for (const who of [0, 1]) pictures.push(portrait({ [slot]: id }, who, 'all', 2))
   }
+  pictures.push(photo(plain.everyone, 1))
   for (const { parts } of pictures) {
     assert.ok(parts.length > 0)
     assert.ok(parts.every(([x, y, w, h]) => [x, y, w, h].every(Number.isFinite)))

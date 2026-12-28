@@ -1,8 +1,8 @@
-import type { Look } from '../../types'
+import type { Everyone, Look } from '../../types'
 import { ARRIVE } from '../../hooks/arrivals'
 import { IDLE } from '../../hooks/idles'
 import { miniLegs, ownHat, worn } from '../../hooks/minis'
-import { BLUE, body, CLAY, clicked, eyes, GOLD, GREEN, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from '../../hooks/pixels'
+import { BLUE, body, CLAY, clicked, eyes, GOLD, GREEN, HEIGHT, INK, LEFT, legs, miniEyes, paint, pick, r, RED, stub } from '../../hooks/pixels'
 import type { Part } from '../../hooks/pixels'
 import type { Kind, Turn } from '../../hooks/repertoire'
 import { CHEER, COMPUTER, frame } from '../../hooks/scenes'
@@ -26,24 +26,19 @@ function aside(draw: () => void): readonly Part[] {
   return parts
 }
 
-/** Someone just standing there with this on: him, or a mini from 1, which is shown at twice its size. */
-export function portrait(look: Look, who: number): Picture {
-  if (who === 0) {
-    const parts = aside(() => {
-      paint.origin = LEFT
-      dress(look)
-      legs(12, 44)
-      stub(8, 36)
-      stub(35, 36, true)
-      body(12, 28)
-      eyes(16, 32, 'open', 14)
-      sew()
-      dress()
-    })
-    // The middle of his feet is at 36.
-    return { parts, view: [36 - 22, 12, 44, 36], scale: 4 / 3 }
-  }
-  const parts = aside(() => {
+/** Someone just standing there with this on, him or a mini from 1, drawn around the middle of the feet. */
+function standing(look: Look, who: number): readonly Part[] {
+  const [feet, parts] = who === 0 ? [36, aside(() => {
+    paint.origin = LEFT
+    dress(look)
+    legs(12, 44)
+    stub(8, 36)
+    stub(35, 36, true)
+    body(12, 28)
+    eyes(16, 32, 'open', 14)
+    sew()
+    dress()
+  })] as const : [7, aside(() => {
     const has = worn(look)
     miniLegs(0)
     for (const x of [0, 12]) {
@@ -55,8 +50,28 @@ export function portrait(look: Look, who: number): Picture {
     else ownHat(1, 37, pick([GOLD, GREEN, BLUE, RED, '#ee8fb4'], who - 1))
     has?.face(4, 39)
     for (const x of miniEyes()) r(x, 39, 1, 2, INK)
-  })
-  return { parts, view: [7 - 11, 30, 22, 18], scale: 8 / 3 }
+  })] as const
+  return parts.map(([x, y, w, h, color]) => [x - feet, y - HEIGHT, w, h, color])
+}
+
+/** What there is to see of someone: all of him, or for his hats only his head, and for the rest what is under it. */
+export const views = { all: [-18, -31.5, 36, 31.5], wide: [-22, -31.5, 44, 31.5], head: [-18, -31, 36, 24], rest: [-18, -21, 36, 21] } as const
+/** One of them alone. A mini is shown at twice its size to fill the same place, and whoever reaches out of it from further away. */
+export function portrait(look: Look, who: number, view: keyof typeof views, size: number): Picture {
+  const parts = standing(look, who)
+  const [x, top, w, down] = views[view]
+  const [scale, more] = who === 0 ? [1, 0] : [2, 2]
+  const [y, h] = [top - more, down + more]
+  const wide = Math.max(...parts.map(([left, , width]) => Math.max(-left, left + width)))
+  const high = Math.max(...parts.map(([, at]) => -at))
+  const by = (wide * scale > w / 2 || high * scale > -y ? 4 / 3 : 1) / scale
+  return { parts, view: [x * by, y * by, w * by, h * by], scale: size / by }
+}
+
+/** All six: him, and his minis in front of him. */
+export function photo({ him, minis }: Everyone, size: number): Picture {
+  const team = minis.flatMap((look, i) => standing(look, i + 1).map(([x, y, w, h, color]): Part => [x + (i - 2) * 17, y + 16, w, h, color]))
+  return { parts: [...standing(him, 0), ...team], view: [-44, -31.5, 88, 47.5], scale: size }
 }
 
 type Shelf = { kind: Kind<Turn & { lasts?: number }>; picture: (which: number) => Picture }
@@ -66,31 +81,31 @@ const nobody = { helpers: [], room: 0 }
 /** What he does that can be ticked here. The desktop plugin has more, for things that the page doesn't tell. */
 export const shelves: readonly Shelf[] = [
   {
-    kind: ARRIVE,
+    kind: { ...ARRIVE, when: 'When you open a session, or reload' },
     picture: which => ({
       parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, undefined, false, { arriving: { which, t: middleOf(ARRIVE.turns[which]) } })),
-      view: alone, scale: 4 / 3,
+      view: alone, scale: 2,
     }),
   },
   {
     kind: COMPUTER,
     picture: which => ({
       parts: aside(() => frame('code', 45, which, { act: 'code', t: 45 }, nobody, 0, undefined, false, { isResting: true })),
-      view: [LEFT, 0, 84, 48], scale: 1,
+      view: [LEFT, 0, 84, 48], scale: 4 / 3,
     }),
   },
   {
     kind: IDLE,
     picture: which => ({
       parts: aside(() => frame('idle', 0, 0, undefined, nobody, 0, { which, t: middleOf(IDLE.turns[which]) })),
-      view: alone, scale: 4 / 3,
+      view: [LEFT + 5, 16, 44, 32], scale: 2,
     }),
   },
   {
     kind: CHEER,
     picture: which => ({
       parts: aside(() => frame('done', middleOf(CHEER.turns[which]), 0, undefined, nobody, 0, undefined, false, { cheer: which })),
-      view: alone, scale: 4 / 3,
+      view: alone, scale: 2,
     }),
   },
 ]
