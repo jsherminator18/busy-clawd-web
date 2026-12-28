@@ -2,7 +2,7 @@
 export type Step = 'thinking' | 'command' | 'code' | 'read' | 'web' | 'team' | 'message' | 'compact' | 'waiting'
 /** How a response ended. `stopped` is any end that isn't an answer. */
 export type Ending = 'done' | 'stopped'
-/** He is `spent` while there is no usage left, and `offline` while the page says the connection is lost. Like the endings and `idle`, that is over once the next response starts. */
+/** He is `spent` while there is no usage left, and `offline` while the page says the connection is lost and he tries to get through. Both are over once the next response starts. */
 export type Activity = 'idle' | 'spent' | 'offline' | 'working' | Ending | Step
 
 /** How a command that ran in the background ended, unless it simply finished. */
@@ -37,11 +37,13 @@ const settlingMs = 180
 const crewStaysMs = 5000
 
 export const isResting = (activity: Activity | undefined): boolean =>
-  activity === undefined || activity === 'idle' || activity === 'spent' || activity === 'offline' || activity === 'done' || activity === 'stopped'
+  activity === undefined || activity === 'idle' || activity === 'spent' || activity === 'done' || activity === 'stopped'
 
 export function createTracker() {
   let activity: Activity = 'idle'
   let deadline: number | null = null
+  /** Whether usage or the connection was gone since. How the response before that ended is long over then. */
+  let wasCutOff = false
 
   return {
     update(signals: Signals, nowMs: number): { activity: Activity; delay: number | null } {
@@ -64,7 +66,9 @@ export function createTracker() {
       }
 
       const shown = !isResting(activity) ? activity : signals.offline ? 'offline' : signals.agents ? 'team' : signals.spent ? 'spent' : activity
-      return { activity: shown, delay: deadline === null ? null : deadline - nowMs }
+      if (shown === 'spent' || shown === 'offline') wasCutOff = true
+      else if (!isResting(shown)) wasCutOff = false
+      return { activity: wasCutOff && isResting(shown) && shown !== 'spent' ? 'idle' : shown, delay: deadline === null ? null : deadline - nowMs }
     },
   }
 }

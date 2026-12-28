@@ -26,7 +26,6 @@ type Kept = {
 export type Options = Kept & {
   /** What they have on: what is scheduled, or else what was picked, or else what goes with the season. */
   everyone: Everyone
-  isUnpicked: boolean
   /** What is ticked, but for what isn't for this time of year. */
   inSeason: Chosen
   /** What of the schedule is on at that moment, and what comes next. There is none of it without a schedule. */
@@ -42,7 +41,7 @@ const isWinter = (now: number) => [11, 0, 1].includes(new Date(now).getMonth())
 const inSeason = (chosen: Chosen, now: number): Chosen =>
   isWinter(now) || !tickedOf(IDLE, chosen).some(({ id }) => id !== wintry) ? chosen : { ...chosen, [`${IDLE.id}/${wintry}`]: false }
 /** The clock is looked at this often at least, as a timer stands still while the computer sleeps. */
-const looksEvery = 60_000
+export const looksEvery = 60_000
 
 /** Only what there is to pick, whatever was kept: it may come from another version, or from something else on the page. */
 export function keptFrom(kept: unknown): Kept {
@@ -68,14 +67,12 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
     }
   }
   let kept = load()
-  const work = (): Options => {
-    const at = Date.now()
+  const work = (at: number): Options => {
     const { schedule } = kept
     const plan = hasPlans(schedule) ? { at, now: wearsAt(schedule, at), next: nextAt(schedule, at) } : undefined
     return {
       ...kept,
       everyone: plan?.now.everyone ?? kept.everyone ?? (isInSeason(at) ? seasonal : NOBODY),
-      isUnpicked: kept.everyone === undefined,
       inSeason: inSeason(kept.chosen, at),
       ...(plan && { plan }),
     }
@@ -83,14 +80,15 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
   /** What there is to see of it that changes with time. With the day in it, the menu doesn't say "tomorrow" after midnight. */
   const seen = ({ everyone, inSeason, plan }: Options) => JSON.stringify([everyone, inSeason, plan &&
     [HERE.at(plan.at).day, plan.now.isByHand, plan.next?.at, ...[plan.now.span, ...plan.now.waiting, ...plan.now.skipped].map(span => span?.entry.id)]])
-  let now = work()
+  let now = work(Date.now())
   let timer = 0
   /** Looks at the clock now, and again when something begins or ends. */
   const look = () => {
     clearTimeout(timer)
     const before = seen(now)
-    now = work()
+    // Read only once, or what changes in between would be missed.
     const at = Date.now()
+    now = work(at)
     timer = Number(setTimeout(() => { if (look()) changed() }, Math.min(looksEvery, Math.max(1, Math.min(seasonEdge(at), nextEdge(kept.schedule, at)) - at))))
     return seen(now) !== before
   }
@@ -129,16 +127,17 @@ export function createOptions(changed: () => void, signal: AbortSignal) {
     wear(how: (now: Everyone) => Everyone, isThing = false) {
       // Time may have passed since it was last looked at.
       look()
+      const isUnpicked = kept.everyone === undefined
       const own = kept.everyone ?? NOBODY
       const next = how(now.everyone)
       const span = now.plan?.now.span
-      if (!span) return change({ everyone: now.isUnpicked && next.him.hat === seasonal.him.hat ? how(own) : next })
+      if (!span) return change({ everyone: isUnpicked && next.him.hat === seasonal.him.hat ? how(own) : next })
       const unlessTheirs = (look: Look, was: Look, to: Look) => isSameLook(look, was) ? to : was
       const picked = isThing ? everyoneFrom({
         him: unlessTheirs(now.everyone.him, own.him, next.him),
         minis: own.minis.map((was, i) => unlessTheirs(now.everyone.minis[i], was, next.minis[i])),
       }) : how(own)
-      const isOwn = isSameEveryone(picked, next) || !isSameEveryone(picked, own) || (now.isUnpicked && !isThing)
+      const isOwn = isSameEveryone(picked, next) || !isSameEveryone(picked, own) || (isUnpicked && !isThing)
       change({
         ...(isOwn && { everyone: picked }),
         schedule: after({ is: 'dressed', byHand: { id: span.entry.id, day: span.day, everyone: next } }),

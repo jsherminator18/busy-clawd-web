@@ -147,8 +147,8 @@ export function createPlanner(store: Store, titleOf: (everyone: Everyone) => str
       another: act('plan-another', 'Another look', () => { draft = { ...now, isPicking: true }; return 'plan-cancel' }),
       save: act('plan-save', 'Save', () => {
         const id = now.id ?? newId()
-        store.plan({ is: 'put', entry: { ...whenOf(now), id, isOn: entries.find(one => one.id === id)?.isOn ?? true, ...look } })
         draft = undefined
+        store.plan({ is: 'put', entry: { ...whenOf(now), id, isOn: entries.find(one => one.id === id)?.isOn ?? true, ...look } })
         return 'plan-add'
       }),
       cancel: act('plan-cancel', 'Cancel', () => { draft = undefined; return 'plan-add' }),

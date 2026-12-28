@@ -136,11 +136,9 @@ export function isScrolledAway(): boolean {
   return !!scroller && scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > nearEnd
 }
 
-/** What the usage button says: how full a window is, and when it starts over. */
+/** What the usage button says: how full a window is, and when it starts over. `usage.ts` knows what to make of it. */
 export const readUsage = (): string | undefined =>
   document.querySelector(usageButton)?.getAttribute('aria-label') ?? undefined
-/** Whether that window is full. */
-const isSpent = (): boolean => /\b100%/.test(readUsage() ?? '')
 
 /** Whether the page says that it lost the connection. */
 function isOffline(): boolean {
@@ -240,14 +238,13 @@ export function readSignals(anchor: HTMLElement): Signals {
     return anchor.contains(control) || (rect.bottom > top - nearby && rect.top < bottom + nearby)
   })
 
-  const spent = isSpent()
-  if (controls.length > 1) return { generating: false, spent, reset: true }
+  if (controls.length > 1) return { generating: false, reset: true }
   if (codeComposer && isWaiting()) return { generating: true, step: 'waiting' }
   if (codeComposer && isCompacting()) return { generating: true, step: 'compact' }
   // The stop button can make way for the send button while a message is being typed, but the working line stays.
   if (!controls.length && !(codeComposer &&
       (document.querySelector(workingLine + '[data-turn-working="true"]') || (isResponding() && isScrolledAway())))) {
-    return { generating: false, spent, ending: readEnding(), ...(isOffline() && { offline: true }) }
+    return { generating: false, ending: readEnding(), ...(isOffline() && { offline: true }) }
   }
   const step = readStep() ?? (readSlots().some(text => /\bthinking\b/i.test(text)) ? 'thinking' : undefined)
   return step ? { generating: true, step } : { generating: true }

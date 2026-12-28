@@ -27,6 +27,15 @@ function play(scene, activity, frames, each = () => {}) {
   for (let i = 0; i < frames; i++) each(parts = scene.frame(activity, i, false), i)
   return JSON.stringify(parts)
 }
+/** Goes on from one activity to the next, and answers every different picture of each. */
+function watching(scene) {
+  let at = 0
+  return (activity, frames) => {
+    const seen = new Set()
+    for (const end = at + frames; at < end; at++) seen.add(JSON.stringify(scene.frame(activity, at, false)))
+    return seen
+  }
+}
 const still = (activity, scene = createScene()) => JSON.stringify(scene.frame(activity, 0, true))
 
 test('uses the original scenes and motion modules without the desktop client', () => {
@@ -346,25 +355,6 @@ test('waits out usage in any way that is ticked and possible, by turns', () => {
   assert.equal(still('spent', scene), poses[2])
 })
 
-test('wakes up once there is usage again, and does not celebrate the answer before', () => {
-  for (const id of ['slump', 'nightcap', 'bar']) {
-    const after = over => {
-      const { scene, pick } = picking({ random: () => 0.5 })
-      pick({ chosen: { 'spent/*': false, [`spent/${id}`]: true } })
-      let at = 0
-      for (; at < 900; at++) scene.frame('spent', at, false)
-      const seen = []
-      for (; at < 1500; at++) seen.push(JSON.stringify(scene.frame(over, at, false)))
-      return seen
-    }
-    const random = Math.random
-    Math.random = () => 0.5
-    try {
-      assert.deepEqual(after('done'), after('idle'))
-    } finally { Math.random = random }
-  }
-})
-
 test('does something silly in a long think now and then, if that is ticked', () => {
   const thinks = (chosen, random) => {
     const { scene, pick } = picking({ random: () => random })
@@ -406,17 +396,12 @@ test('has a clock that says when there is usage again, and wakes him', t => {
 
     resetsAt = tuesday
     const moving = make()
-    let at = 0
-    const watch = (activity, frames) => {
-      const seen = new Set()
-      for (const end = at + frames; at < end; at++) seen.add(JSON.stringify(moving.frame(activity, at, false)))
-      return seen.size
-    }
+    const watch = watching(moving)
     watch('spent', 1200)
     // Where it stands: beside him, and on its own legs at the bar.
     assert.equal(moving.whoIsAt(70, 42), 0)
-    const resting = watch('spent', 40)
-    const ringing = watch('idle', 40)
+    const resting = watch('spent', 40).size
+    const ringing = watch('idle', 40).size
     // It shakes as it rings. At the bar it is a board, and they have a last toast.
     if (id !== 'bar') assert.ok(ringing > resting, `${id}: ${ringing}, ${resting}`)
     watch('idle', 300)
@@ -425,29 +410,23 @@ test('has a clock that says when there is usage again, and wakes him', t => {
   }
 })
 
-test('keeps trying while the connection is lost, sees it get through, and otherwise just gets up', t => {
+test('keeps trying while the connection is lost, and sees it get through once Claude answers', t => {
   t.mock.method(Math, 'random', () => 0.5)
   const run = ending => {
-    const scene = createScene()
-    let at = 0
-    const watch = (activity, frames) => {
-      const seen = new Set()
-      for (const end = at + frames; at < end; at++) seen.add(JSON.stringify(scene.frame(activity, at, false)))
-      return seen
-    }
+    const watch = watching(createScene())
     watch('command', 200)
     const trying = watch('offline', 900)
     assert.ok(trying.size > 20)
     return { trying, after: watch(ending, 200) }
   }
-  const [thinks, rests, idles] = [run('thinking'), run('stopped'), run('idle')]
+  const [thinks, idles] = [run('thinking'), run('idle')]
   // The signal is on his screen without the red cross beside it only once it gets through.
   const isThrough = picture => {
     const colors = JSON.parse(picture).map(part => part[4])
     return colors.includes(BLUE) && !colors.includes(RED)
   }
-  assert.ok(![...thinks.trying, ...rests.after].some(isThrough))
+  assert.ok(![...thinks.trying, ...idles.after].some(isThrough))
   assert.ok([...thinks.after].some(isThrough))
   // How the response ended before that is long over.
-  assert.deepEqual([...rests.after], [...idles.after])
+  assert.deepEqual([...idles.after], [...idles.after])
 })

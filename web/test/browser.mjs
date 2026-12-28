@@ -7,6 +7,29 @@ const composer = '<fieldset><div contenteditable="true" class="ProseMirror"><br>
 
 const label = (button, text) => button.evaluate((b, value) => b.setAttribute('aria-label', value), text)
 
+/** Has the page show this with him held still, and answers what the tests of his menu and his pictures need. */
+async function still(page, marginTop, html = composer) {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(([top, content]) => {
+    document.querySelector('main').style.marginTop = top
+    document.querySelector('main').innerHTML = content
+  }, [marginTop, html])
+  const canvas = page.locator('canvas[data-busy-clawd]')
+  const menu = page.locator('[data-busy-clawd-menu]')
+  await canvas.waitFor({ state: 'visible' })
+  return {
+    canvas, menu,
+    button: name => menu.getByRole('button', { name, exact: true }),
+    pixels: () => canvas.evaluate(c => c.toDataURL()),
+    check: state => page.locator('[data-busy-clawd-status]').filter({ hasText: 'Busy Clawd · ' + state }).waitFor(),
+    /** Right-clicks on him. */
+    open: async () => {
+      const { x, y, width } = await canvas.boundingBox()
+      await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
+    },
+  }
+}
+
 /** It is midnight in June, unless it is said to be something else: in December he has a hat on. `past` is how many seconds after midnight. */
 async function fixture(t, file, month = 6, past = 0) {
   const script = `Date.now = () => ${new Date(2026, month - 1, 10, 0, 0, past).getTime()} + performance.now();\n` + await readFile('dist/' + file, 'utf8')
@@ -454,23 +477,15 @@ test('default build animates, respects reduced motion and cleans up', async t =>
 
 test('a right-click on him opens his menu, and what is picked there is kept', async t => {
   const { page, errors } = await fixture(t, 'busy-clawd-web.user.js')
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(html => {
-    document.querySelector('main').style.marginTop = '400px'
-    document.querySelector('main').innerHTML = html
+  const { canvas, menu, button, pixels, open } = await still(page, '400px')
+  await page.evaluate(() => {
     for (const type of ['contextmenu', 'keydown', 'click']) {
       document.addEventListener(type, () => { document.body.dataset[type] = String(Number(document.body.dataset[type] ?? 0) + 1) })
     }
     document.querySelector('.ProseMirror').focus()
-  }, composer)
-  const canvas = page.locator('canvas[data-busy-clawd]')
-  const menu = page.locator('[data-busy-clawd-menu]')
-  await canvas.waitFor({ state: 'visible' })
-  const { x, y, width } = await canvas.boundingBox()
+  })
+  const { x, y } = await canvas.boundingBox()
   const heard = type => page.evaluate(name => document.body.dataset[name], type)
-  const pixels = () => canvas.evaluate(c => c.toDataURL())
-  const button = name => menu.getByRole('button', { name, exact: true })
-  const open = () => page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
   // Beside him the browser's own menu opens.
   await page.mouse.click(x + 5, y + 5, { button: 'right' })
   assert.equal(await heard('contextmenu'), '1')
@@ -554,16 +569,8 @@ test('a right-click on him opens his menu, and what is picked there is kept', as
 
 test('his Santa hat goes with the first thing that is picked', async t => {
   const { page, errors } = await fixture(t, 'busy-clawd-web.user.js', 12)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(html => {
-    document.querySelector('main').style.marginTop = '400px'
-    document.querySelector('main').innerHTML = html
-  }, composer)
-  const canvas = page.locator('canvas[data-busy-clawd]')
-  await canvas.waitFor({ state: 'visible' })
-  const { x, y, width } = await canvas.boundingBox()
-  await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
-  const button = name => page.locator('[data-busy-clawd-menu]').getByRole('button', { name, exact: true })
+  const { button, open } = await still(page, '400px')
+  await open()
   const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('busy-clawd-web'))?.everyone?.him)
   await button('Clawd: Santa hat').waitFor()
   await button('Animations').click()
@@ -579,14 +586,8 @@ test('his Santa hat goes with the first thing that is picked', async t => {
 
 test('a clock says when there is usage again if that is picked, and it is over on time', async t => {
   const { page, errors } = await fixture(t, 'busy-clawd-web-debug.user.js', 6, 45)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(html => {
-    document.querySelector('main').style.marginTop = '200px'
-    document.querySelector('main').innerHTML = html + '<button id="usage"></button>'
-  }, composer)
-  const check = state => page.locator('[data-busy-clawd-status]').filter({ hasText: 'Busy Clawd · ' + state }).waitFor()
+  const { button, pixels, check, open } = await still(page, '200px', composer + '<button id="usage"></button>')
   const say = text => label(page.locator('#usage'), text)
-  const pixels = () => page.locator('canvas[data-busy-clawd]').evaluate(c => c.toDataURL())
   await say('Usage: Weekly · all models: 63%, Resets Thu 5:00 AM')
   await check('idle')
   await page.waitForTimeout(3100)
@@ -597,9 +598,7 @@ test('a clock says when there is usage again if that is picked, and it is over o
   // The clock is only there for whoever wants it.
   await page.waitForTimeout(300)
   assert.equal(await pixels(), without)
-  const { x, y, width } = await page.locator('canvas[data-busy-clawd]').boundingBox()
-  await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
-  const button = name => page.locator('[data-busy-clawd-menu]').getByRole('button', { name, exact: true })
+  await open()
   await button('Animations').click()
   await button('Clock when out of usage: On').click()
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, without)
@@ -618,24 +617,15 @@ test('a clock says when there is usage again if that is picked, and it is over o
 test('what is scheduled is put on and taken off on time', async t => {
   // Four seconds before eight in the evening, when they are first scheduled to have a sleepover.
   const { page, errors } = await fixture(t, 'busy-clawd-web.user.js', 6, 20 * 3600 - 4)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(html => {
-    document.querySelector('main').style.marginTop = '400px'
-    document.querySelector('main').innerHTML = html
-  }, composer)
-  const canvas = page.locator('canvas[data-busy-clawd]')
-  await canvas.waitFor({ state: 'visible' })
-  const { x, y, width } = await canvas.boundingBox()
-  const bare = await canvas.evaluate(c => c.toDataURL())
-  await page.mouse.click(x + width - 96 + 30, y + 40, { button: 'right' })
-  const menu = page.locator('[data-busy-clawd-menu]')
-  const button = name => menu.getByRole('button', { name, exact: true })
+  const { menu, button, pixels, open } = await still(page, '400px')
+  const bare = await pixels()
+  await open()
   const focused = name => button(name).evaluate(b => b.getRootNode().activeElement === b)
   await button('Schedule').click()
   await menu.getByRole('button', { name: /^Sleepover/ }).click()
   assert.ok(await focused('+ Add'))
   await menu.getByText(/^Next: Sleepover at (20:00|8:00 PM)$/).waitFor()
-  assert.equal(await canvas.evaluate(c => c.toDataURL()), bare)
+  assert.equal(await pixels(), bare)
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() !== data, bare, { timeout: 8000 })
   await button('Skip for today').click()
   await page.waitForFunction(data => document.querySelector('canvas').toDataURL() === data, bare)
@@ -652,13 +642,7 @@ test('what is scheduled is put on and taken off on time', async t => {
 
 test('he keeps trying while the page says the connection is lost', async t => {
   const { page, errors } = await fixture(t, 'busy-clawd-web-debug.user.js')
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.evaluate(html => {
-    document.querySelector('main').style.marginTop = '200px'
-    document.querySelector('main').innerHTML = '<div id="cards"></div>' + html
-  }, composer)
-  const check = state => page.locator('[data-busy-clawd-status]').filter({ hasText: 'Busy Clawd · ' + state }).waitFor()
-  const pixels = () => page.locator('canvas[data-busy-clawd]').evaluate(c => c.toDataURL())
+  const { pixels, check } = await still(page, '200px', '<div id="cards"></div>' + composer)
   // The card as it was on Claude.ai in December 2026, without its icons and styles.
   const card = headline => page.evaluate(text => {
     document.querySelector('#cards').innerHTML = text && `<div class="epitaxy-card-outline-layer">

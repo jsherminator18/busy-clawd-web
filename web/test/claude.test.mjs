@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readCrew, readSignals } from '../src/claude.ts'
+import { readCrew, readSignals, readUsage } from '../src/claude.ts'
 
 // The browser test covers the selectors against real markup.
 function composer(...controls) {
@@ -42,9 +42,9 @@ showing()
 
 test('reports only visible, unambiguous stop controls without reading content', () => {
   const unusable = [{ excluded: true }, { rendered: false }, { visible: false }].map(stopControl)
-  assert.deepEqual(readSignals(composer(...unusable)), { generating: false, spent: false, ending: undefined })
+  assert.deepEqual(readSignals(composer(...unusable)), { generating: false, ending: undefined })
   assert.deepEqual(readSignals(composer(...unusable, stopControl())), { generating: true })
-  assert.deepEqual(readSignals(composer(stopControl(), stopControl())), { generating: false, spent: false, reset: true })
+  assert.deepEqual(readSignals(composer(stopControl(), stopControl())), { generating: false, reset: true })
 })
 
 test('names the newest running step by its general label', t => {
@@ -77,7 +77,7 @@ test('names the newest running step by its general label', t => {
   assert.equal(step(row('busy', 'Running the agent tests', true)), 'command')
   // A step left running does not matter once Claude has stopped.
   showing(row('busy', 'Editing'))
-  assert.deepEqual(readSignals(composer()), { generating: false, spent: false, ending: undefined })
+  assert.deepEqual(readSignals(composer()), { generating: false, ending: undefined })
 })
 
 test('thinks while the working line says so, unless a step is running', t => {
@@ -91,7 +91,7 @@ test('thinks while the working line says so, unless a step is running', t => {
   assert.equal(step(['1.5K tokens', 'Thinking'], row('done')), 'thinking')
   assert.equal(step(['1.5K tokens', 'Thinking'], row('busy', 'Editing')), 'code')
   assert.equal(step(['1.5K tokens']), undefined)
-  assert.deepEqual(readSignals(composer()), { generating: false, spent: false, ending: undefined })
+  assert.deepEqual(readSignals(composer()), { generating: false, ending: undefined })
 })
 
 test('takes the ending and the usage from what the page says', t => {
@@ -102,9 +102,10 @@ test('takes the ending and the usage from what the page says', t => {
     ['Claude hat die Antwort beendet', undefined]]) {
     assert.equal(read({ says }).ending, ending, says)
   }
-  for (const [amount, spent] of [['55%', false], ['100%', true]]) {
-    assert.equal(read({ usage: `Usage: ${amount} of 5-hour limit, Resets at 3 PM` }).spent, spent)
-  }
+  page = { usage: 'Usage: 55% of 5-hour limit, Resets at 3 PM' }
+  assert.equal(readUsage(), page.usage)
+  page = {}
+  assert.equal(readUsage(), undefined)
 })
 
 test('counts who else is at work', t => {

@@ -10,6 +10,13 @@ const { keptFrom, createOptions, shelves, portrait, photo, WARDROBE, paint, crea
   await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 const plain = keptFrom(null)
 const bare = { him: {}, minis: [{}, {}, {}, {}, {}] }
+/** A new browser with nothing kept in it, and what is kept from then on. */
+function storage() {
+  const kept = new Map()
+  globalThis.window = new EventTarget()
+  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }
+  return kept
+}
 /** The options of a page that is gone once the test is over. */
 function open(t, changed = () => {}) {
   const page = new AbortController()
@@ -30,9 +37,7 @@ test('takes only what there is to pick from whatever was kept', () => {
 
 test('keeps what is picked, hears of other tabs, and does without storage', t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 5, 1) })
-  const kept = new Map()
-  globalThis.window = new EventTarget()
-  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }
+  const kept = storage()
   let changes = 0
   const store = open(t, () => changes++)
   store.change({ most: 1 })
@@ -47,7 +52,7 @@ test('keeps what is picked, hears of other tabs, and does without storage', t =>
   assert.equal(store.now().most, 0)
   kept.set('busy-clawd-web', 'not json')
   tell(null)
-  assert.deepEqual(store.now(), { ...plain, everyone: bare, isUnpicked: true, inSeason: { 'idle/shiver': false } })
+  assert.deepEqual(store.now(), { ...plain, everyone: bare, inSeason: { 'idle/shiver': false } })
   globalThis.localStorage = { getItem() { throw new Error() }, setItem() { throw new Error() } }
   const without = open(t)
   without.change({ most: 1 })
@@ -69,9 +74,7 @@ test('has a picture of everything, and leaves his own drawing as it was', () => 
 })
 
 test('has a Santa hat from the first to the 30th of December, until something is picked', t => {
-  globalThis.window = new EventTarget()
-  const kept = new Map()
-  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }
+  const kept = storage()
   const minute = 60_000
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 10, 30, 23, 59) })
   let changes = 0
@@ -95,12 +98,12 @@ test('has a Santa hat from the first to the 30th of December, until something is
   assert.equal(hat(), 'santa')
   store.change({ everyone: bare })
   assert.equal(hat(), undefined)
-  assert.equal(open(t).now().isUnpicked, false)
+  assert.deepEqual(JSON.parse(kept.get('busy-clawd-web')).everyone, bare)
+  assert.equal(open(t).now().everyone.him.hat, undefined)
 })
 
 test('shivers only in winter, unless there is nothing else he may do', t => {
-  globalThis.window = new EventTarget()
-  globalThis.localStorage = { getItem: () => null, setItem() {} }
+  storage()
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: new Date(2026, 10, 30, 23, 59) })
   let changes = 0
   const store = open(t, () => changes++)
@@ -126,9 +129,7 @@ test('shivers only in winter, unless there is nothing else he may do', t => {
 
 /** A store that starts at this moment, and what the Schedule tab has for it. */
 function scheduling(t, now) {
-  const kept = new Map()
-  globalThis.window = new EventTarget()
-  globalThis.localStorage = { getItem: key => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) }
+  const kept = storage()
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now })
   const heard = { changes: 0 }
   const store = open(t, () => heard.changes++)
@@ -162,8 +163,20 @@ test('dresses them by the clock, and has them change back on time', t => {
   assert.equal(hat(), 'pirate')
 })
 
+test('does not miss a change that comes while he looks at the clock', t => {
+  const eight = new Date(2026, 5, 10, 20).getTime()
+  const { store, hat } = scheduling(t, eight - 1)
+  // It is just before eight the first time he looks, and eight right after that.
+  const looks = [eight - 1]
+  const clock = t.mock.method(Date, 'now', () => looks.shift() ?? eight)
+  store.change({ schedule: { entries: [{ id: 'a', isOn: true, everyone: { ...bare, him: { hat: 'nightcap' } }, from: 40, to: 12, days: [0, 1, 2, 3, 4, 5, 6] }], skipped: [] } })
+  clock.mock.restore()
+  t.mock.timers.tick(5)
+  assert.equal(hat(), 'nightcap')
+})
+
 test('can leave out what is scheduled for today, or be dressed by hand over it', t => {
-  const { store, tab, press, goTo, hat } = scheduling(t, new Date(2026, 5, 10, 21))
+  const { kept, store, tab, press, goTo, hat } = scheduling(t, new Date(2026, 5, 10, 21))
   press(tab().offers, 'Sleepover')
   assert.equal(tab().lines[0].act.press().startsWith('plan-unskip-'), true)
   assert.equal(hat(), undefined)
@@ -176,7 +189,7 @@ test('can leave out what is scheduled for today, or be dressed by hand over it',
   assert.equal(tab().lines[0].text, 'Dressed by hand until 06:00')
   goTo(new Date(2026, 5, 11, 12))
   assert.equal(hat(), undefined)
-  assert.equal(store.now().isUnpicked, true)
+  assert.equal(JSON.parse(kept.get('busy-clawd-web')).everyone, undefined)
   goTo(new Date(2026, 5, 11, 21))
   assert.equal(hat(), 'nightcap')
   // Everything at once is what was picked from then on.

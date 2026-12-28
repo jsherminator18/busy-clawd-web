@@ -51,7 +51,11 @@ test('is offline only while nothing is going on, whatever else there is', () => 
     [10, { generating: true, offline: true }, 'working'],
     [20, lost, 'working', 180],
     [200, lost, 'offline'],
-    [210, { generating: false, ending: 'stopped' }, 'stopped'],
+    // How the response ended before that is long over.
+    [210, { generating: false, ending: 'stopped' }, 'idle'],
+    [220, generating, 'working'],
+    [230, ready, 'working', 180],
+    [410, ready, 'done'],
   ])
 })
 
@@ -61,7 +65,7 @@ test('is out of usage only while nothing is going on', () => {
     [10, { generating: true, spent: true }, 'working'],
     [20, { generating: false, spent: true }, 'working', 180],
     [200, { generating: false, spent: true }, 'spent'],
-    [300, ready, 'done'],
+    [300, ready, 'idle'],
   ])
 })
 

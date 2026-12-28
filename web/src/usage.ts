@@ -49,20 +49,20 @@ export function createUsage() {
   let until: number | undefined
 
   return {
-    /** `isOver` once that time has come, whether or not the page has caught up with it. */
-    update(label: string | undefined, now: number): { until?: number; isOver: boolean } {
+    /** It is `spent` while the window is full, but not once its time has come, whether or not the page has caught up with that. */
+    update(label: string | undefined, now: number): { spent: boolean; until?: number } {
       // The button can be gone for a moment.
-      if (label === undefined) return { isOver: false }
+      if (label === undefined) return { spent: false }
       if (!isFull(label)) {
         known = until = undefined
-        return { isOver: false }
+        return { spent: false }
       }
       if (label !== known) {
         known = label
         const next = resetFrom(label, now)
         if (next === undefined || until === undefined || Math.abs(next - until) > same) until = next
       }
-      return until === undefined ? { isOver: false } : { until, isOver: now >= until }
+      return until === undefined ? { spent: true } : { spent: now < until, until }
     },
   }
 }
