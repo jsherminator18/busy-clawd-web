@@ -269,8 +269,7 @@ export function createMenu(store: Store, reducedMotion: MediaQueryList) {
     setting('Clock when out of usage', [['off', 'Off'], ['on', 'On']], hasClock ? 'on' : 'off', to => store.change({ hasClock: to === 'on' })),
     setting('Movement', [['off', 'Off'], ['on', 'On']], isMoving(movement, reducedMotion.matches) ? 'on' : 'off',
       to => store.change({ movement: movementFor(to === 'on', reducedMotion.matches) })),
-    row({ marginBottom: '12px', textAlign: 'center' },
-      ...reducedMotion.matches ? [soft('Animations are off on your computer, so this starts out off.', { fontSize: '11px' })] : []),
+    make('div', { height: '12px' }),
     ...shelves.map(({ kind, picture: draws, least = 94 }) => {
       const ticked = tickedOf(kind, chosen)
       const isOpen = open.has(kind.id)
