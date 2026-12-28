@@ -17,6 +17,7 @@ He has learned a few new things too:
 - **When you are out of usage,** he may also fall asleep on his keyboard until it resets. His menu has two extras you can turn on: a trip to the bar with two minis, and a small clock that shows when your usage resets.
 - **In a long think,** he now and then does something silly, such as juggling his three dots.
 - **In winter,** he sometimes shivers while he waits. From 1 to 30 December he wears a Santa hat, until you pick an outfit yourself.
+- **After compacting,** he smiles at his work instead of celebrating.
 - **When you reload,** he turns up in a different way than the last time.
 
 Your outfits and settings are saved locally in your browser.
