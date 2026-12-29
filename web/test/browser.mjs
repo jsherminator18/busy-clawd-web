@@ -719,6 +719,51 @@ test('a right-click on what covers him is for that', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('he stands on what the page puts right above the message box', async t => {
+  const { page, errors } = await fixture(t, 'busy-clawd-web.user.js')
+  const { canvas } = await still(page, '300px', `<div data-code-composer-column>
+    <div id="floats"><button>Scroll to bottom</button></div>
+    <div id="notices"></div>
+    <div id="wrapper"><div id="inner"></div></div>
+    <span id="status">Only for screen readers</span>
+    <div class="epitaxy-prompt"><div data-cds="ChatComposer">
+      <div data-testid="code-prompt-input" data-message-box class="ProseMirror" contenteditable="true"><br></div>
+    </div></div>
+  </div>`)
+  await page.evaluate(() => {
+    const style = (id, value) => Object.assign(document.getElementById(id).style, value)
+    style('floats', { display: 'contents' })
+    Object.assign(document.querySelector('#floats button').style, { position: 'absolute', top: '100px' })
+    style('wrapper', { display: 'contents' })
+    style('status', { position: 'absolute', top: '120px' })
+  })
+  const standsOn = selector => page.waitForFunction(s => {
+    const feet = document.querySelector('canvas[data-busy-clawd]').getBoundingClientRect().bottom
+    return feet === Math.floor(document.querySelector(s).getBoundingClientRect().top)
+  }, selector)
+  await standsOn('[data-cds="ChatComposer"]')
+  const banner = id => page.evaluate(to => {
+    document.querySelector('[role="status"]')?.remove()
+    if (!to) return
+    const card = document.createElement('div')
+    card.setAttribute('role', 'status')
+    card.style.marginBottom = '8px'
+    card.textContent = 'Approaching weekly usage limit'
+    document.getElementById(to).append(card)
+  }, id)
+  for (const place of ['notices', 'inner']) {
+    await banner(place)
+    await standsOn('[role="status"]')
+    // It gets taller, for example when its text wraps.
+    await page.locator('[role="status"]').evaluate(card => { card.style.height = '90px' })
+    await standsOn('[role="status"]')
+    await banner(null)
+    await standsOn('[data-cds="ChatComposer"]')
+  }
+  assert.equal(await canvas.isVisible(), true)
+  assert.deepEqual(errors, [])
+})
+
 test('turns up in another way after a reload', async t => {
   const { page, errors, load } = await fixture(t, 'busy-clawd-web.user.js')
   const arrival = async () => {

@@ -14,8 +14,18 @@ export function visibleRect(element: HTMLElement): DOMRect | null {
     rect.left < clientWidth && rect.top < clientHeight ? rect : null
 }
 
-/** Answers how many minis there is room for on his left, or null if there isn't even room for him. */
-export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): number | null {
+/** The top of what an element takes up in the layout, or Infinity if that is nothing. */
+export function topOf(element: Element): number {
+  const { display, position } = getComputedStyle(element)
+  // Only what is in it has a place of its own.
+  if (display === 'contents') return Math.min(...Array.from(element.children, topOf))
+  // Text for screen readers, and buttons that float over the transcript.
+  if (position === 'absolute' || position === 'fixed') return Infinity
+  return visibleRect(element as HTMLElement)?.top ?? Infinity
+}
+
+/** Answers how many minis there is room for on his left, or null if there isn't even room for him. He stands on `ground`. */
+export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement, ground: number): number | null {
   const rect = visibleRect(anchor)
   if (!rect) {
     canvas.hidden = true
@@ -26,8 +36,8 @@ export function positionCanvas(canvas: HTMLCanvasElement, anchor: HTMLElement): 
   const spare = right - WIDTH - Math.max(0, rect.left)
   const room = Math.max(0, Math.min(MOST_HELPERS, Math.floor(spare / HELPER_WIDTH)))
   const width = WIDTH + room * HELPER_WIDTH
-  // His feet are at the bottom of the canvas, so he stands right on the composer.
-  const top = Math.floor(rect.top) - height
+  // His feet are at the bottom of the canvas, so he stands right on the ground.
+  const top = Math.floor(ground) - height
   const fits = top >= 0 && spare >= 0
 
   canvas.hidden = !fits

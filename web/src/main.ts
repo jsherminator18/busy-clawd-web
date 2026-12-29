@@ -1,7 +1,7 @@
 import { ARRIVALS, nextArrival } from '../../hooks/arrivals'
 import { FRAME_MS } from '../../hooks/motion'
 import { createCrew, createTracker, isResting } from './activity'
-import { findComposer, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals, readUsage } from './claude'
+import { composerColumn, findComposer, findGround, inStatusText, isScrolledAway, isSession, isStopControl, observedAttributes, readCrew, readNotice, readSignals, readUsage } from './claude'
 import { createDebug } from './debug'
 import { createMenu } from './menu'
 import { createMemory } from './memory'
@@ -100,7 +100,11 @@ function mount() {
       resize.disconnect()
       anchor = current
       renderer?.pause()
-      if (anchor) resize.observe(anchor)
+      if (anchor) {
+        resize.observe(anchor)
+        const column = composerColumn(anchor)
+        if (column) resize.observe(column)
+      }
     }
     // The page may replace the message box at any time. Only another session has him turn up again.
     if (anchor && session !== location.pathname) {
@@ -115,7 +119,7 @@ function mount() {
       crewTracker = createCrew()
     }
     if (!canvas.isConnected) document.body.append(canvas)
-    const room = anchor && positionCanvas(canvas, anchor)
+    const room = anchor && positionCanvas(canvas, anchor, findGround(anchor))
     if (!anchor || room === null || !renderer) {
       canvas.hidden = true
       menu.hide()

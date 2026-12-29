@@ -1,5 +1,5 @@
 import type { Ending, Notice, Sighting, Signals, Step } from './activity'
-import { visibleRect } from './placement.ts'
+import { topOf, visibleRect } from './placement.ts'
 
 // Everything that depends on the markup of Claude.ai lives here.
 const standardStop = '[aria-label="Stop response" i], [data-testid="stop-button"]'
@@ -91,6 +91,21 @@ export function findComposer(): HTMLElement | null {
     candidates.add(anchor)
   }
   return candidates.size === 1 ? [...candidates][0] : null
+}
+
+/** What holds the message box and everything the page puts right above it, such as a notice about usage. */
+export const composerColumn = (composer: Element): HTMLElement | null => composer.closest('[data-code-composer-column]')
+
+/** Where he can stand without covering anything: on the message box, or on the highest of what is right above it. */
+export function findGround(composer: HTMLElement): number {
+  const column = composerColumn(composer)
+  let top = composer.getBoundingClientRect().top
+  for (let element: Element | null = composer; column && element && element !== column; element = element.parentElement) {
+    for (let above = element.previousElementSibling; above; above = above.previousElementSibling) {
+      top = Math.min(top, topOf(above))
+    }
+  }
+  return top
 }
 
 /** The nearest area around a bare input that has a stop button, without taking in another editor. */
