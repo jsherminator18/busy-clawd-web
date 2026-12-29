@@ -2,6 +2,10 @@
 
 Each release publishes its section from here. Write for the people who use the script: only what they can notice in the web version, in a few short lines.
 
+## 1.1.1
+
+Clawd no longer covers notices above the message box, such as the one about your usage limit. He stands on top of them instead.
+
 ## 1.1.0
 
 Clawd has a menu now. Right-click him or one of his minis to open it.
